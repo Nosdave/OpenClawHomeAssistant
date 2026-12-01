@@ -3189,10 +3189,11 @@ not have it.
 The add-on's patch `doctor-restore-env-refs-deferral` changes that one statement in
 `dist/automatic-config-repair-BDdrbCM_.mjs`. Doctor now restores the references with the same
 deferred plugins as the preparation, migration and check of the repaired config around
-it. Nothing changes where the two sets already agree. In the rehearsal on 2026.11.13 the
-gate then migrated the 2026.11.4 state without a hold: both doctor passes ended with exit
-code 0, pass 2 left the config unchanged, a `${VAR}` reference in `openclaw.json` was
-still a reference afterwards, and the first gateway loaded codex, acpx and Brave. In the
+it. Nothing changes where the two sets already agree. In the rehearsals on 2026.11.11 and
+2026.11.13 the gate then migrated the 2026.11.4 state without a hold: both doctor passes ended
+with exit code 0, pass 2 left the config unchanged, and the first gateway loaded codex, acpx
+and Brave; on 2026.11.11 a `${VAR}` reference in `openclaw.json` was also checked and was
+still a reference afterwards. In the
 rehearsal on 2026.11.10 (the same module) a state that the stock version had already
 stopped on completed with `oc-upgrade retry`.
 
