@@ -5,7 +5,7 @@ All notable changes to the OpenClaw Assistant Home Assistant Add-on will be docu
 > **Private fork** (`Nosdave/OpenClawHomeAssistant`): `-ghcrN` / `-fullN` suffixes are fork build iterations on top of the upstream `techartdev` base version. The image is pre-built on GitHub Actions (native `aarch64`) and pulled from GHCR. `-fullN` marks the un-stripped "full" build line (see `0.5.80-full1`).
 
 
-## [0.5.94-full7] - 2026-11-28
+## [0.5.94-full7] - 2026-12-01
 
 **The image now bundles OpenClaw `2026.11.11`** instead of `2026.11.4`. `2026.11.11` is the second release of the `2026.11.10` line, a release line of its own: OpenClaw branched it from its main line on 2026-11-16. It is not the successor of `2026.11.8` or `2026.11.9` (this version was prepared with `2026.11.8`, which was never shipped), and it carries the fixes of `2026.11.4` as forward-ports, not as the same commits, except the delegation-policy follow-up (Security: accepted). A few fixes that `2026.11.8` had are missing (Known limits); `2026.11.4` lacks them too. The databases change one-way: state 22 → 40, agent 27 → 42 (from `2026.10.4`: state 20 → 40, agent 24 → 42). `2026.11.4` refuses the newer schemas, so the only way back to `0.5.94-full6` is the encrypted Home Assistant backup. `2026.11.11` keeps the fix for GHSA-pw3x-g8v8-fvj2 with the same approval rules and brings privacy fixes that `2026.11.4` does not have (openclaw/openclaw#196841, #202031, #187625, #190547). OpenClaw's own changelogs do not list every change: that of `2026.11.10` omits its last 126 commits (for example #204916, #204908), and that of `2026.11.11` names 7 pull requests of the 134 commits since `2026.11.10`.
 
