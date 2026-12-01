@@ -652,7 +652,7 @@ RUNTIME_CAPS = (
     # doctor retires the Skill Workshop proposal tables (keeps only pending/quarantined drafts as files)
     ("retires_skill_proposals", (2026, 10, 10, 0)),
     # a cron agent turn without a recorded inference account stops at a stored-profile fallback (open issue
-    # openclaw/openclaw#192195, not a fix commit; scheduled-unrecorded-account.ts, still so in 2026.11.10)
+    # openclaw/openclaw#192195, not a fix commit; scheduled-unrecorded-account.ts, still so in 2026.11.13)
     ("cron_refusal", (2026, 10, 10, 0)),
     # the gateway skips held stores of agents that are not configured instead of failing on them
     ("held_store_skip", (2026, 10, 10, 0)),
@@ -716,7 +716,8 @@ RUNTIME_CAPS = (
     ("doctor_catalog_skips_shared_profile", (2026, 11, 5, 0)),
     # 2026.11.10 (a release branch cut from main on 2026-11-16; not the successor of 2026.11.8/11.9, which it
     # contains only in part). `openclaw gateway run` upgrades the state by copy and swap before it opens it
-    # (ef930ebbad7; state-upgrade.ts, state-upgrade-startup.ts). It does so when a `<state>/.upgrade-*` entry exists,
+    # (ef930ebbad7; state-upgrade.ts, state-upgrade-startup.ts). It does so when a `<state>/.upgrade-*` entry exists
+    # (from 2026.11.12 only a `.upgrade-*` directory that holds plan.json: e91fac81fa3, state-upgrade-replay.ts),
     # or when the state database (max of user_version and contentVersion) or an agents/<id> database that the
     # deletion journal does not hold is at 0 < version < the bundled schema. It copies the state to
     # `<state>/.upgrade-<ver>-<pid>-<ms>/state`, runs its own doctor on the copy and renames the result into place.
@@ -764,8 +765,18 @@ RUNTIME_CAPS = (
     # URL before using an OpenAI-compatible API' (@openclaw/ai openai-transport-shared.ts
     # resolveOpenAIClientBaseUrl). Rehearsed on 2026.11.11 with a google row; 2026.11.4 took the provider's own
     # API there (its doctor did not yet remove the provider copies from the agents' models.json). Not verified on
-    # 2026.11.5 to 2026.11.10, which the add-on never bundled
+    # 2026.11.5 to 2026.11.10, which the add-on never bundled. Unchanged in 2026.11.13 (model.inline-provider.ts and
+    # the transport are identical); from 2026.11.12 the models.json planner also leaves such a provider out and
+    # logs "Model catalog omits a provider the model registry cannot load" (a6dc0bfb9ed #206390)
     ("config_rows_openai_default", (2026, 11, 10, 0)),
+    # doctor's inference-binding migration and the gateway's start warning also cover a saved system-event job
+    # (payload.kind "systemEvent") that does not follow its session's account, whatever its session target: the
+    # marker systemEventAccount "session" is set only on jobs created with 2026.11.13 or later, which are never
+    # refused or bound (cron/inference-binding.ts followsSessionInferenceAccount). For the others doctor records
+    # the account of the model their session runs on when that is a stored login (3bc9731b12e #207275,
+    # cronInferenceMigrationPayload). The start warning also names an unbound job on the Codex runtime whose first
+    # credential is a stored profile (58d61ea04e2 #205873, server-cron-inference.ts)
+    ("cron_system_event_accounts", (2026, 11, 13, 0)),
 )
 CAP_NAMES = tuple(n for n, _v in RUNTIME_CAPS)
 # Build-time record (Dockerfile): {"openclaw_version": ..., <cap>: true|false} for capabilities the image can

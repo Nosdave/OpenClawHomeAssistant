@@ -1,0 +1,50 @@
+{
+  "openclaw_version": "2026.11.13",
+  "patches": [
+    {
+      "name": "memory-search-half-life",
+      "file": "dist/memory-search-CD-bpCVZ.mjs",
+      "region": "//!src/agents/memory-search.ts",
+      "stock_sha256": "85e30883839297c67dddfeb6d29cca06e1d6880f6163bd9cf52ef5f40678f77f",
+      "patched_sha256": "196e9b2bb7b7b1140b79c78c07a67e041599118be7129167f99d77c333b69042",
+      "diff": "memory-search-half-life.patch",
+      "note": "Memory search temporal-decay half-life 365 days instead of the hard-coded 30 (see DOCS.md, \"Memory search recency\"; 2026.11.13 still hard-codes 30 days at src/agents/memory-search.ts:169 and the doctor still strips memory.search.query.hybrid.temporalDecay.halfLifeDays as a retired tuning key, legacy-config-migrations.runtime.retired-media.ts:124). minScore is checked before the decay (manager-search-retrieval.ts finalizeKeywordOnlyResults, unchanged since 2026.11.11), so the half-life only sets the ranking (and with it which eligible hits fit into the returned maxResults, default 6). Same edit as the 2026.11.4 and 2026.11.11 sets; the hunk replaces the whole module line (line 3, the file's last line, which has no final newline). src/agents/memory-search.ts is unchanged from 2026.11.11 and the module line is byte-identical; only the chunk name changed."
+    },
+    {
+      "name": "telegram-voice-text-first",
+      "file": "dist/send-D3A72aGt.mjs",
+      "region": "//!extensions/telegram/src/send-message.ts",
+      "stock_sha256": "14adc24b58bced82d7b63fd7ba70db2970a1d686d2e3c426c9bccd571c0d98ff",
+      "patched_sha256": "2f5d49418ba972fddb2b1495b18a50b2db1cf3ea2a8b97e5f8b242ddc5d916be",
+      "diff": "telegram-voice-text-first.patch",
+      "note": "Telegram hotfix TG-20261023 (1/2): a single voice reply whose text exceeds the caption limit sends and confirms the text first, then the audio without caption; a network failure or voice-privacy rejection of the audio keeps the text and is not retried. Same logic as the 2026.11.4 and 2026.11.11 sets, for the one-line send-message module (line 38; sendMessageTelegram locals: text t, opts n, mediaUrls h, finalMediaBatch m, sendChunkedText E; in sendMediaBatch mediaSender d, followUpText b, mediaDeliveryResult O, mediaMessageId A, resolvedChatId j). Hunk 1 adds findTelegramRequestAuthorityError (export o of the fetch chunk) to the fetch import on line 1. Comments are block comments (a line comment would swallow the rest of the module). Telegram message effects (c1be284382d, #191646): pendingMessageEffectParams applies only while no part is accepted, so with text-first the effect lands on the text and the audio goes without it. The send-message module line is byte-identical to 2026.11.11 (extensions/telegram/src/send-message.ts unchanged); line 1 differs only in the chunk names of its imports, and the fetch chunk still exports findTelegramRequestAuthorityError as o. The 2026.11.13 changes beside it (send-message-text.ts and send-outbound.ts: the receipt records the accepted native reply per part) do not touch sendMediaBatch."
+    },
+    {
+      "name": "telegram-fetch-fresh-audio",
+      "file": "dist/fetch-DJrvA0Aj.mjs",
+      "region": "//!extensions/telegram/src/fetch.ts",
+      "stock_sha256": "9c7bda0061b1174a079f6751d48ff86da7cf4fd4db4930622a9316233bd66dcb",
+      "patched_sha256": "3853607814e3a00175fc4a97003c22e09c10c776714b4da1ae50bdbde49e5b16",
+      "diff": "telegram-fetch-fresh-audio.patch",
+      "note": "Telegram hotfix TG-20261023 (2/2): sendVoice/sendAudio use a fresh connection like sendMessage, with the same rule that a request Telegram may have received is not replayed (isSafeToRetrySendError). The hunk replaces the one-line fetch module (line 15, the file's last line, no final newline; resolvedFetch locals: method n, freshConnection r, closed x, sourceFetch u); the edit is the same one statement as in the 2026.11.11 set. The marker comment is a block comment. 2026.11.13 changed the module around it (extensions/telegram/src/fetch.ts:631-669): on a fresh connection with a direct dispatcher, a connection reset before undici started the request (onRequestStart not yet called) is thrown as TelegramRequestNotStartedError, which is safe to retry; with the patch that applies to sendVoice/sendAudio as well, as it does to sendMessage. The \"couldn't confirm\" notice needs no add-on patch: openclaw/openclaw#154417 (f6f7252001c1) is in 2026.11.10 and later (pending-delivery-notice.ts checks hasActiveDirectPendingFinalDelivery, direct-delivery-active.ts:15)."
+    },
+    {
+      "name": "telegram-reply-self-audio",
+      "file": "dist/bot-message-CGdHkrBN.mjs",
+      "region": "//!extensions/telegram/src/bot-message-context.session.ts",
+      "stock_sha256": "535ae91b6bb08b31f121f5791edc37e0ffb835a4d929f7f7010b085bf9e6c14c",
+      "patched_sha256": "4acf9777039a0d6c6386e1426550dd3a0e025beae3792f2c7c9eabd4c3af3c1c",
+      "diff": "telegram-reply-self-audio.patch",
+      "note": "Telegram hotfix TG-20261112: voice and audio of a replied-to message the bot itself sent (a reply-chain entry, or the reply target, whose sender id is the bot's own, ctx.me.id) are no longer merged into the user's turn media; they stay in the reply chain under the bot's name. Same logic as the 2026.11.4 and 2026.11.11 sets, for the minified module (primaryCtx n, visibleReplyTarget q, visibleReplyChain Y, replyMedia a, replyMediaFacts De, replyBody ke; in 2026.11.11 these were G, J, Ee and Oe). The session module follows its marker on lines 19-23 (template literals hold literal newlines); the hunk replaces line 23. 2026.11.13 changed the file only where a DM thread with a session of its own drops Telegram's native chat window (bot-message-context.session.ts:172 and 404-409, dmThreadHasOwnSession), which renames the minified locals but leaves the reply media facts as they were, so the bot's own voice is still merged in stock 2026.11.13."
+    },
+    {
+      "name": "doctor-restore-env-refs-deferral",
+      "file": "dist/automatic-config-repair-BDdrbCM_.mjs",
+      "region": "//!src/commands/doctor/shared/automatic-config-repair.ts",
+      "stock_sha256": "36335873a0967558bdb35e7e052d13f3589ffafbb3b92ffd1d179263b1ffcdd0",
+      "patched_sha256": "d903115a749f60f8f99f640d8846d4026f0966e63447c5a67799ff12d005099e",
+      "diff": "doctor-restore-env-refs-deferral.patch",
+      "note": "Doctor config repair after a plugin refresh (openclaw/openclaw#205695, P1, open; #203442 the same error for the deepseek provider): planConfigRepair prepares the plugins' configRepair contracts, migrates and validates inside withPluginContracts (the deferral set of the config snapshot), but restores the ${VAR} templates (restoreDoctorConfigEnvRefs, automatic-config-repair.ts:148-150) outside it, under the doctor-wide deferral set. On an update from before 2026.11.10 both sets name codex at the first config read (its npm record is older than the runtime, codex is version-bound); doctor then refreshes codex to the runtime's version, converged() empties the doctor-wide set but keeps codex in the snapshot's set (previousById, persisted as a pending ledger row), and the config repair that follows (any config the runtime rejects, e.g. the retired agents.defaults.heartbeat) loads codex's unprepared contract in the restore: PluginSetupPreparationRequiredError 'Plugin codex Doctor source must be prepared before loading', doctor rc 1, and every retry fails the same way (rehearsal on 2026.11.10: HOLD doctor-maintenance-refused, now doctor-plugin-source-unprepared). The preparation requirement came with c7693dd033d (#188890), so 2026.11.8 is not affected. The patch runs the restore inside withPluginContracts too (one statement on line 3, the planConfigRepair module; withPluginContracts is its local const), so the restore uses exactly the deferral set preparation, migration and validation use; in doctor's preflight that set always contains the doctor-wide one, so the patch only adds deferrals. The other restore callers (doctor-health-contribution-runners.config.ts) prepare the contracts in the same scope first and are unchanged. Not fixed in 2026.11.13 (the statement is unchanged at automatic-config-repair.ts:148-150; the module line differs from 2026.11.11 only in the chunk name of a dynamic import): re-derive or drop it on each bump."
+    }
+  ]
+}
