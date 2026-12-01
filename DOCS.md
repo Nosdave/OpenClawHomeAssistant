@@ -2192,11 +2192,18 @@ uses are unchanged, and no setting has to be changed before the update.
   you create from now on follows its session's current account and needs none. The
   precheck lists the saved jobs (`1/8 info: N saved system-event cron job(s) … have no
   recorded inference account: OpenClaw 2026.11.13 doctor records one for such jobs too …`);
-  the end of the run and `oc-upgrade status` list those doctor left without one, with the
-  command that records it (`openclaw automations edit <id> --model '<the session's
-  model>@<profile id>'`, which records only the account). A job whose session model is on
-  a configured key needs no account and runs as before. The add-on still binds none of
-  your jobs itself. The gateway's start warning (`cron: automation has no recorded
+  the end of the run and `oc-upgrade status` list those that now have an account (`N saved
+  system-event cron job(s) … have a recorded inference account …`, with the provider) and
+  those doctor left without one, with the command that records it (`openclaw automations
+  edit <id> --model '<the session's model>@<profile id>'`, which records only the account).
+  A job whose session model is on a configured key needs no account and runs as before. The
+  add-on still binds none of your jobs itself. In the rehearsal, doctor recorded these
+  accounts only in the gate's second doctor pass: in the first, right after it had updated
+  the official plugins, it left every job on a stored login with `Automation … inference
+  account was not migrated: Plugin acpx Doctor source must be prepared before loading` (a
+  warning in the doctor log of pass 1, no hold). The second pass recorded them and saved
+  its pre-repair copy of the state database, which the add-on deletes with the run's
+  captures. The gateway's start warning (`cron: automation has no recorded
   inference account …`) now also names these jobs, and an unbound job on the Codex runtime
   whose first credential is a stored profile (openclaw/openclaw#205873).
 - **Scheduled runs that have to report** (openclaw/openclaw#207044). OpenClaw changed the

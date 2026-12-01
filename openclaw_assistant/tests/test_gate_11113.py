@@ -87,6 +87,23 @@ class SystemEventJobsTests(unittest.TestCase):
         for line in (before, after):
             self.assertNotIn("openai:synthetic", line)  # never a profile id
 
+    def test_bound_jobs_and_their_line(self):
+        got = G.cron_system_event_jobs(self.JOBS, "main", {"main"}, bound=True)
+        self.assertEqual(got, [{"id": "bound", "name": "Job bound", "enabled": True, "provider": "openai"},
+                               {"id": "bound-old", "name": "Job bound-old", "enabled": True, "provider": None}])
+        line = G.cron_system_event_bound_line({"runtime": RT, "system_event_bound": got})
+        self.assertEqual(line, (
+            "2 saved system-event cron job(s) (reminders that post into a session) have a recorded inference "
+            "account: OpenClaw 2026.11.13 doctor records the account of the model their session runs on for such "
+            "jobs (openclaw/openclaw#207275), so they are no longer refused at a stored login. To record another "
+            "account: openclaw automations edit <id> --model '<the session's model>@<profile id>': 'Job bound' "
+            "(bound) on openai, 'Job bound-old' (bound-old)"))
+        self.assertNotIn("openai:synthetic", line)
+        self.assertIsNone(G.cron_system_event_bound_line({"runtime": RT}))
+        self.assertIsNone(G.cron_system_event_bound_line({"runtime": "2026.11.11", "system_event_bound": got}))
+        self.assertIn("and 3 more", G.cron_system_event_bound_line(
+            {"runtime": RT, "system_event_bound": got[:1], "system_event_bound_count": 4}))
+
     def test_no_line_without_jobs_or_before_the_floor(self):
         se = [{"id": "x", "name": "X", "enabled": True}]
         self.assertIsNone(G.cron_system_event_line({"runtime": RT}))

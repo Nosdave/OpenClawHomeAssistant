@@ -3841,9 +3841,10 @@ class Gate:
             self.say(f"info: {bl}")
         for line in cron_bound_warn_lines(self.j.get("cron_binding")):
             self.warn(line)
-        se = cron_system_event_line(self.j.get("cron_binding"))  # 2026.11.13+
-        if se:
-            self.say(f"info: {se}")
+        for se in (cron_system_event_bound_line(self.j.get("cron_binding")),  # 2026.11.13+
+                   cron_system_event_line(self.j.get("cron_binding"))):
+            if se:
+                self.say(f"info: {se}")
         un = cron_unconfigured_line(self.j.get("cron_binding"))
         if un:
             self.say(f"info: {un}")
@@ -6081,6 +6082,11 @@ def cron_account_report(state_dir, cfg, runtime=None, doctor_migration=False, pe
                                    for a in se[:CRON_REPORT_MAX]]
             rec["system_event_count"] = len(se)
             rec["system_event_pending"] = bool(pending_copies)  # the forecast: doctor has not run yet
+        sb = cron_system_event_jobs(jobs, default_agent_id(cfg), configured, bound=True)
+        if sb and doctor_migration and not pending_copies:  # after doctor: the ones with a recorded account
+            rec["system_event_bound"] = [dict(a, id=str(a["id"])[:120], name=C.redact_text(str(a["name"]))[:120])
+                                         for a in sb[:CRON_REPORT_MAX]]
+            rec["system_event_bound_count"] = len(sb)
     # $include: the report reads only openclaw.json itself (cron_include_line); only when there are jobs to check
     inc = mig().include_paths(cfg)
     if inc and (fc["checked"] or fc["unconfigured"]):
@@ -6177,7 +6183,7 @@ def cron_load_warn_jobs(jobs, cfg, profiles_for, default_agent="main", configure
     return out
 
 
-def cron_system_event_jobs(jobs, default_agent="main", configured=None):
+def cron_system_event_jobs(jobs, default_agent="main", configured=None, bound=False):
     """The saved system-event cron jobs that OpenClaw 2026.11.13+ treats like an unbound agentTurn job (runtime_caps
     cron_system_event_accounts; cron/inference-binding.ts cronInferenceMigrationPayload): payload.kind "systemEvent",
     enabled or not, any session target, without the marker systemEventAccount "session" (only jobs created with
@@ -6186,20 +6192,45 @@ def cron_system_event_jobs(jobs, default_agent="main", configured=None):
     that is a stored login; a job it leaves is refused at a stored login ("Automation has no recorded inference
     account", embedded-agent-runner/run/auth-plan.ts) and named by the gateway's start warning, as before. Which
     model a session runs on is session state the gate does not read, so the jobs are only listed.
-    Not modelled: a job whose runtime authority needs recovery. [{"id", "name", "enabled"}]."""
+    Not modelled: a job whose runtime authority needs recovery. [{"id", "name", "enabled"}].
+    bound: instead the system-event jobs that have a recorded account (inferenceBinding), each with "provider" (the
+    record's, or None). Never the profile id."""
     out = []
     for row in jobs or []:
         job = row.get("job")
         if not isinstance(job, dict) or row.get("runtime_authority") or row.get("retired_review"):
             continue
         payload = job.get("payload") if isinstance(job.get("payload"), dict) else {}
-        if payload.get("kind") != "systemEvent" or job.get("systemEventAccount") == "session" \
-                or job.get("inferenceBinding") or job.get("authProfileBinding"):
+        b = job.get("inferenceBinding") or job.get("authProfileBinding")
+        if payload.get("kind") != "systemEvent" or job.get("systemEventAccount") == "session" or bool(b) != bound:
             continue
         if configured is not None and mig().cron_job_agent(job, default_agent) not in configured:
             continue  # cancelled anyway (cron_unconfigured_line reports the agentTurn ones)
-        out.append({"id": row.get("id"), "name": row.get("name"), "enabled": bool(row.get("enabled"))})
+        entry = {"id": row.get("id"), "name": row.get("name"), "enabled": bool(row.get("enabled"))}
+        if bound:
+            prov = b.get("provider") if isinstance(b, dict) else None
+            entry["provider"] = prov.strip().lower() if isinstance(prov, str) and prov.strip() else None
+        out.append(entry)
     return out
+
+
+def cron_system_event_bound_line(rec):
+    """The info text for the saved system-event jobs of a 2026.11.13+ record that have a recorded inference account
+    after doctor (system_event_bound), or None. Job ids, names and provider ids only."""
+    sb = [a for a in (rec or {}).get("system_event_bound") or [] if isinstance(a, dict)]
+    if not sb or not _cron_caps(rec)["cron_system_event_accounts"]:
+        return None
+    n = (rec or {}).get("system_event_bound_count") or len(sb)
+    off = sum(1 for a in sb if not a.get("enabled"))
+    more = f" and {n - len(sb)} more" if n > len(sb) else ""
+    rt = printable((rec or {}).get("runtime") or "2026.11.13+")
+    return (f"{n} saved system-event cron job(s){f' ({off} of them disabled)' if off else ''} (reminders that post "
+            f"into a session) have a recorded inference account: OpenClaw {rt} doctor records the account of the "
+            "model their session runs on for such jobs (openclaw/openclaw#207275), so they are no longer refused "
+            "at a stored login. To record another account: openclaw automations edit <id> --model '<the session's "
+            "model>@<profile id>': "
+            + ", ".join(cron_job_label(a) + (f" on {printable(a.get('provider'))}" if a.get("provider") else "")
+                        for a in sb) + more)
 
 
 def cron_system_event_line(rec):
@@ -9892,8 +9923,7 @@ def _status_cron(j):
     lw = cron_load_warn_line(rec)  # R6: only in the report after a 2026.11.2+ migration
     bl = cron_bound_line(rec)  # N2: likewise
     bw = [f"  WARN: {x}" for x in cron_bound_warn_lines(rec)]
-    se = cron_system_event_line(rec)  # 2026.11.13+
-    bw += [f"  {se}"] if se else []
+    bw += [f"  {se}" for se in (cron_system_event_bound_line(rec), cron_system_event_line(rec)) if se]  # 2026.11.13+
     if not aff:
         return fix + ([head + f"none affected ({rec['checked']} checked)"] if rec.get("checked") else []) \
             + ([f"  {lw}"] if lw else []) + ([f"  {bl}"] if bl else []) + bw + ([f"  {un}"] if un else []) \
