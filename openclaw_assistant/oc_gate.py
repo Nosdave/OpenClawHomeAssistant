@@ -2271,6 +2271,17 @@ _NOTE_RES = (
     ("warn", re.compile(r'Agent "([^"]{1,80})": (\d+) allowed skills? (?:is|are) not usable in this environment'),
      lambda m: f"{m.group(2)} skill(s) of agent {m.group(1)} are not usable in this environment and were disabled "
                "(openclaw skills check)"),
+    # 2026.11.10+ doctor check core/doctor/memory-provenance (commands/doctor-memory-provenance.ts; it only reports):
+    # a curated memory file the agent no longer gets in its automatic context. The exclusion itself is older
+    # (67c06ed54f6 #127469, August 2026; silent up to 2026.11.4): agents/bootstrap-files.ts, memory/memory-artifact-provenance.ts
+    ("warn", re.compile(r'(?:Agent "([^"]{1,80})": )?((?:users/[A-Za-z0-9][A-Za-z0-9_-]{0,127}/)?(?:MEMORY|USER)\.md) '
+                        r"is excluded from automatic context: its memory provenance is ([a-z]{1,20})"),
+     lambda m: f"{m.group(2)}" + (f" of agent {m.group(1)}" if m.group(1) else "")
+     + f" is not loaded into the agent's context automatically: OpenClaw recorded its last tool write as "
+       f"{m.group(3)} (written in a turn that was not the owner's or that had web results before it, or changed "
+       "outside OpenClaw's file tools and then written by a tool again). Doctor only reports this (oc-upgrade log "
+       "has the time and session of the last recorded write); the file stays readable through the memory tools "
+       "(DOCS, \"Log: excluding USER.md from automatic memory context\")"),
     # OpenClaw 2026.9.9 (not printed by the 2026.11 lines)
     ("warn", re.compile(r'Create heartbeat monitor for agent "([^"]{1,80})" at (\S{1,20}?)\.(?:\s|$)'),
      lambda m: f"doctor created a heartbeat monitor cron job for agent {m.group(1)} (every {m.group(2)})"),

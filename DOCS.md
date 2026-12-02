@@ -3755,6 +3755,38 @@ minutes (over 10 minutes per pass were seen) and a pass can run into its time bu
 (`doctor-timeout`, one hour or more). Make the npm registry reachable instead where you
 can.
 
+### Log: `excluding USER.md from automatic memory context: memory provenance is untrusted`
+
+**Symptom**: OpenClaw's log shows this line (or the same for `MEMORY.md`), once per file after
+each gateway start, and the assistant no longer seems to know what these files say. From
+OpenClaw 2026.11.10 the end of a gate run repeats doctor's finding (`WARN [gate] doctor:
+USER.md … is not loaded into the agent's context automatically …`).
+
+**Cause**: OpenClaw keeps a trust record for `MEMORY.md` and `USER.md` in the workspace
+root (and `users/<profile>/USER.md`): the hash, time and session of the last write through
+its file tools (`write`, `edit`, `apply_patch`). The record becomes `untrusted` when that
+write came from a turn that was not the owner's, from a turn that had web results before it
+(search, fetch, browser; until the next user message), or after the file was changed
+outside these tools (a shell command, an editor, a restore) and then written by a tool
+again. Later tool writes keep it `untrusted`. Such a file is left out of the automatic
+context; it stays readable through the memory tools and as a file. `AGENTS.md`, `SOUL.md`
+and the other workspace files are not affected, and a file without a record counts as
+trusted. This rule is older than the log line: OpenClaw has applied it since August 2026
+(openclaw/openclaw#127469), and 2026.11.4 applied it without saying so. The warning and doctor's check
+`core/doctor/memory-provenance` came with 2026.11.10; the update did not cause the
+exclusion.
+
+**Fix**: there is no command that marks a file as trusted again, and doctor only reports
+(the gate's doctor log, `oc-upgrade log`, has the time and session of the last recorded
+write; that is the latest write, not necessarily the one that caused it). Review the
+file's content first: the record says that it may hold text from web results or from
+someone else. In OpenClaw's code the record is removed only when the file is deleted
+through `apply_patch` while its content still matches the recorded hash; the next tool
+write in an owner turn without web results then starts a new, trusted record. Deleting
+and recreating the file with a shell command does not remove the record. The add-on has
+not tested this procedure. To keep it from coming back, let the assistant update these
+files only in your own chat and not in a turn in which it has searched the web.
+
 ### Log: `cron: automation has no recorded inference account; run openclaw doctor --fix …`
 
 **Symptom**: from OpenClaw 2026.11.2 (`0.5.94-full8` bundles 2026.11.13) OpenClaw's own

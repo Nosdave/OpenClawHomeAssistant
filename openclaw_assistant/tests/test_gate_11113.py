@@ -132,5 +132,39 @@ class KeyOnlyNoteTests(unittest.TestCase):
         self.assertNotIn("without that conversation's board, memory or workspace", notes[0])
 
 
+class MemoryProvenanceNoteTests(unittest.TestCase):
+    """Doctor's check core/doctor/memory-provenance (2026.11.10+): the gate repeats it at the end of a run."""
+
+    BOX = (
+        "\u2502  Agent \"main\": USER.md is excluded from automatic context: its   \u2502\n"
+        "\u2502  memory provenance is untrusted. Last recorded tracked write:       \u2502\n"
+        "\u2502  2026-11-20T08:15:00.000Z, session agent:main:main. The record      \u2502\n"
+        "\u2502  names only the latest tracked write, not necessarily the write     \u2502\n"
+        "\u2502  that quarantined the file.                                         \u2502\n")
+
+    def test_note_for_one_and_for_several_agents(self):
+        notes = G.doctor_notes(self.BOX + "MEMORY.md is excluded from automatic context: its memory provenance is "
+                                          "untrusted.\nusers/anna_1/USER.md is excluded from automatic context: its "
+                                          "memory provenance is system.\n")
+        mine = [n for n in notes if "not loaded into the agent's context automatically" in n[1]]
+        self.assertEqual([n[0] for n in mine], ["warn"] * 3)
+        self.assertTrue(mine[0][1].startswith(
+            "USER.md of agent main is not loaded into the agent's context automatically: OpenClaw recorded its last "
+            "tool write as untrusted (written in a turn that was not the owner's or that had web results before it, "
+            "or changed outside OpenClaw's file tools and then written by a tool again). Doctor only reports this"),
+            mine[0][1])
+        self.assertTrue(mine[1][1].startswith("MEMORY.md is not loaded"), mine[1][1])
+        self.assertTrue(mine[2][1].startswith("users/anna_1/USER.md is not loaded"), mine[2][1])
+        self.assertIn("recorded its last tool write as system", mine[2][1])
+        for n in mine:
+            self.assertNotIn("agent:main:main", n[1])  # the session stays in the doctor log
+
+    def test_other_files_and_texts_give_no_note(self):
+        for text in ("AGENTS.md is excluded from automatic context: its memory provenance is untrusted.",
+                     "USER.md is included in automatic context.",
+                     "Memory provenance inspection failed for ~/clawd: boom"):
+            self.assertEqual([n for n in G.doctor_notes(text) if "not loaded into" in n[1]], [], text)
+
+
 if __name__ == "__main__":
     unittest.main()
