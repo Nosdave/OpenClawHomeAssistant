@@ -3776,16 +3776,26 @@ trusted. This rule is older than the log line: OpenClaw has applied it since Aug
 `core/doctor/memory-provenance` came with 2026.11.10; the update did not cause the
 exclusion.
 
-**Fix**: there is no command that marks a file as trusted again, and doctor only reports
-(the gate's doctor log, `oc-upgrade log`, has the time and session of the last recorded
-write; that is the latest write, not necessarily the one that caused it). Review the
-file's content first: the record says that it may hold text from web results or from
-someone else. In OpenClaw's code the record is removed only when the file is deleted
-through `apply_patch` while its content still matches the recorded hash; the next tool
-write in an owner turn without web results then starts a new, trusted record. Deleting
-and recreating the file with a shell command does not remove the record. The add-on has
-not tested this procedure. To keep it from coming back, let the assistant update these
-files only in your own chat and not in a turn in which it has searched the web.
+**Fix**: there is no command that marks a file as trusted again, and doctor only reports.
+`openclaw doctor --lint` (allowed in the add-on, read-only) prints the finding as JSON
+(`"checkId":"core/doctor/memory-provenance"`, with the time and session of the last recorded
+write; that is the latest write, not necessarily the one that caused it); the gate's doctor
+log (`oc-upgrade log`) has it too. Review the file's content first: the record says that it
+may hold text from web results or from someone else. OpenClaw removes the record only when
+the file is deleted through `apply_patch` while its content still matches the recorded
+hash. In a rehearsal with OpenClaw 2026.11.11 this sequence, in one turn of your own chat
+and without a web search in that turn, made the file trusted again: the assistant
+overwrites the file with `write` (the whole, unchanged content), deletes it with
+`apply_patch` (Delete File) and creates it again with `write` (the same content).
+Afterwards `openclaw doctor --lint` no longer lists the finding, and the log line no longer
+appears after the next gateway start. The first `write` is needed when the file was changed
+outside OpenClaw's tools since its last tool write; without it the record stays. Deleting
+and recreating the file with a shell command does not remove the record either. Keep a
+copy of the file and compare it afterwards: the assistant has to write the content back
+word for word. To keep the exclusion from coming back, let the assistant update these
+files only in your own chat, not in a turn in which it has searched the web, and not from
+sessions that other systems start (for example a Home Assistant automation that sends the
+assistant a message).
 
 ### Log: `cron: automation has no recorded inference account; run openclaw doctor --fix …`
 
