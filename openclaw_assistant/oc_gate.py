@@ -10451,12 +10451,13 @@ def status_lines():
                 L.append(f"  GLM thinking levels (G1): not applied to {refs} ({g1.get('reason')})")
         L += _status_cron(j)  # full5
         try:
-            startup = C.runtime_caps(C.runtime_package())["startup_state_upgrade"]
+            _caps = C.runtime_caps(C.runtime_package())
+            startup, inplace = _caps["startup_state_upgrade"], _caps["startup_inplace_upgrade"]
         except C.RuntimePackageError:
-            startup = False
+            startup = inplace = False
         for o in j.get("orphan_outcomes") or []:  # D11
             if isinstance(o, dict):
-                L.append("  " + orphan_outcome_text(o, startup_upgrade=startup))
+                L.append("  " + orphan_outcome_text(o, startup_upgrade=startup, inplace=inplace))
     else:
         L.append("Gate: no run recorded.")
     m = load_marker()
