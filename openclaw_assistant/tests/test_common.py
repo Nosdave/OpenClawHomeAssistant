@@ -298,6 +298,9 @@ class RuntimeCapsTests(TmpCase):
                     cron_bound_live_fallbacks=True, cron_load_warn_stored_only=True, cron_doctor_binds_codex=True,
                     config_rows_openai_default=True,
                     skill_workshop_plugin_config=True)
+    # 2026.11.13 (0.5.94-full8 bundles it; 2026.11.11 and 2026.11.12 add nothing here): doctor and the start warning
+    # also cover saved system-event cron jobs
+    AT_11113 = dict(AT_11110, cron_system_event_accounts=True)
 
     def setUp(self):
         super().setUp()
@@ -316,7 +319,8 @@ class RuntimeCapsTests(TmpCase):
                  ("2026.11.2", self.AT_1112), ("2026.11.3", self.AT_1113), ("2026.11.3-1", self.AT_1113),
                  ("2026.11.4", self.AT_1114), ("2026.11.5-beta.1", self.AT_1115), ("2026.11.5-beta.3", self.AT_1115),
                  ("2026.11.8", self.AT_1115), ("2026.11.9", self.AT_1115), ("2026.11.10-beta.1", self.AT_11110),
-                 ("2026.11.10", self.AT_11110), ("2026.12.1", self.AT_11110)]
+                 ("2026.11.10", self.AT_11110), ("2026.11.11", self.AT_11110), ("2026.11.12", self.AT_11110),
+                 ("2026.11.13", self.AT_11113), ("2026.12.1", self.AT_11113)]
         for version, want in table:
             with self.subTest(version=version):
                 self.assertEqual(C.runtime_caps(version), want)

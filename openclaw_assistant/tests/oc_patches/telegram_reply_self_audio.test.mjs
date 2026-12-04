@@ -7,7 +7,7 @@
 // reply chains (no bot token, no network, no gateway). No runtime dependencies; Node 22 or 24.
 // In a container of the image (the version is read from the package):
 //   node --test tests/oc_patches/telegram_reply_self_audio.test.mjs
-// or against an unpacked package (2026.10.4, 2026.11.4 or 2026.11.11) patched by oc_dist_patch.py:
+// or against an unpacked package (2026.10.4, 2026.11.4, 2026.11.11 or 2026.11.13) patched by oc_dist_patch.py:
 //   OC_DIST=<copy>/dist node --test tests/oc_patches/telegram_reply_self_audio.test.mjs
 // Negative control: OC_DIST=<stock package>/dist makes the bot-audio cases fail (stock merges the bot's audio).
 import fs from 'node:fs';
@@ -22,6 +22,7 @@ const CHUNKS = {
   '2026.10.4': 'bot-message-CpKgMHf_.mjs',
   '2026.11.4': 'bot-message-CA5l5gzv.mjs',
   '2026.11.11': 'bot-message-BqhOsRzi.mjs',
+  '2026.11.13': 'bot-message-CGdHkrBN.mjs',
 };
 // Where the sliced code is and what its names are. From 2026.11.10 the dist is minified: the locals of
 // buildTelegramInboundContextPayload are single letters, and the media-kind set lives in another chunk (the
@@ -44,6 +45,14 @@ const LAYOUT = {
     statements: ['const $=J[0];', 'const ke='],
     names: { primaryCtx: 'n', visibleReplyChain: 'J', visibleReplyTarget: 'G', replyMedia: 'a', allMedia: 'i',
       audioTranscribedMediaIndex: 'ee', replyMediaFacts: 'Ee', replyBody: 'Oe' },
+  },
+  // 2026.11.13: a new local (dmThreadHasOwnSession) shifts the minified names of the reply chain, target and facts.
+  '2026.11.13': {
+    helpers: [['send-outbound-DPGAu76i.mjs', 'const TELEGRAM_MEDIA_KINDS=', 'function parseStickerMetadata('],
+      [null, 'function resolveReplyChainMediaType(', 'async function buildTelegramInboundContextPayload(']],
+    statements: ['const $=Y[0];', 'const Ae='],
+    names: { primaryCtx: 'n', visibleReplyChain: 'Y', visibleReplyTarget: 'q', replyMedia: 'a', allMedia: 'i',
+      audioTranscribedMediaIndex: 'ee', replyMediaFacts: 'De', replyBody: 'ke' },
   },
 };
 

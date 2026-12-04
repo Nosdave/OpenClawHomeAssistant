@@ -2041,7 +2041,10 @@ def auth_order_adjust(cfg, profiles, store_order):
 # refusal in embedded-agent-runner/run/auth-plan.ts, cli-runner/prepare.ts,
 # auto-reply/reply/agent-runner-cli-candidate.ts and cron/isolated-agent/run-prompt-executor.ts, and the migration in
 # doctor/cron/inference-binding-migration.ts; in 2026.11.10 only the refusal text changed,
-# scheduled-unrecorded-account.ts). It records only the account of a job's own model. On 2026.11.4 a job that only
+# scheduled-unrecorded-account.ts, and in 2026.11.13 again: it names the job id and quotes the model ref). From
+# 2026.11.13 the refusal and the migration also cover saved system-event jobs, while a system-event job created
+# there follows its session's account (oc_common.RUNTIME_CAPS cron_system_event_accounts; oc_gate
+# cron_system_event_jobs). It records only the account of a job's own model. On 2026.11.4 a job that only
 # stops at a fallback stays refused there. From 2026.11.10 the migration also binds Codex-runtime jobs
 # (cron_doctor_binds_codex), and a job with a recorded account runs its fallbacks on other providers with live
 # credentials (run-inference.ts scheduledLiveProviderAuth, e8ff306f741 #196539; cron_bound_live_fallbacks); an

@@ -209,7 +209,7 @@ ADVICE = {
                                   "a different PID namespace, wait 90 s after the previous stop first",
     "doctor-plugin-source-unprepared": "oc-upgrade retry (the held run continues at its doctor pass). Doctor stopped "
                                        "before its config repair because it would have loaded a plugin's setup code "
-                                       "it had not prepared (OpenClaw 2026.11.10 and 2026.11.11, openclaw/openclaw#205695; "
+                                       "it had not prepared (OpenClaw 2026.11.10 to 2026.11.13, openclaw/openclaw#205695; "
                                        "the add-on's dist patch doctor-restore-env-refs-deferral fixes it). If the same "
                                        "reason comes back after the retry, the image lacks the fix: update the "
                                        "add-on to a build that carries it, then oc-upgrade retry, or restore the "
@@ -895,7 +895,10 @@ def held_reason_text(reason):
 # `openclaw gateway run` upgrades the state by copy and swap before it opens it (state-upgrade.ts,
 # state-upgrade-startup.ts). When a database it finds is older than the bundled schemas, it copies the state to
 # <state>/.upgrade-<version>-<pid>-<ms>/state, runs its own doctor there and renames the result over the live files
-# (a `.upgrade-*` entry an earlier start left only makes it apply that entry's plan.json, if any, and delete it). Each replaced file stays as <file>.pre-<version>, the copy's doctor log as
+# (a `.upgrade-*` entry an earlier start left only makes it apply that entry's plan.json, if any, and delete it; from
+# 2026.11.12 a start applies and deletes only the entries that hold plan.json, before it reads the config, refuses to
+# start on a plan.json it cannot read, and leaves an entry without one alone: state-upgrade-replay.ts, e91fac81fa3).
+# Each replaced file stays as <file>.pre-<version>, the copy's doctor log as
 # logs/state-upgrade-<version>.log. These are plaintext copies made outside the gate (rule: none outside the
 # encrypted Home Assistant backup). The gate's doctor migrates in place first, so after a clean gate run nothing is
 # pending: the gate checks that before the gateway starts (plan, pc-startup-upgrade) and deletes what such a start left
@@ -989,7 +992,9 @@ def startup_upgrade_pending(state_dir, s_target, a_target, cfg=None):
     does). Returns {"work_dirs": [{"name", "plan"}], "outdated": [{"path", "kind", "id", "uv", "role"}]}; nothing in
     either means the gateway starts on the state as it is. As there:
     - every `.upgrade-*` entry of the state dir counts; plan: it holds plan.json (an interrupted swap, which the next
-      start applies over the live files before anything else);
+      start applies over the live files before anything else). From 2026.11.12 only a directory with plan.json
+      counts there (hasInterruptedStateUpgrade); the entries without one are still listed here, for the gate to
+      delete;
     - the state database counts below its target (max of user_version and contentVersion); one at version 0 turns the
       whole upgrade off;
     - agents/<name>/agent/openclaw-agent.sqlite counts below its target unless startup leaves it to its lifecycle owner:
@@ -1678,7 +1683,8 @@ def plan(apply=False, emit=out):
 def plan_startup_upgrade(gp, pkg, cfg, held=None):
     """decide()'s ctx "startup" (runtime_caps startup_state_upgrade): None, or {"plan", "message"} when the gateway
     start of the bundled OpenClaw would upgrade the state by copy and swap. A `.upgrade-*` folder without plan.json
-    alone is no reason: that start only removes it (state-upgrade.ts) and copies nothing. A check that fails counts as
+    alone is no reason: that start only removes it (state-upgrade.ts; from 2026.11.12 it leaves it alone) and copies
+    nothing. A check that fails counts as
     pending: that start would copy the state outside the gate (rule), so the gate holds instead (B11 does not
     apply)."""
     if not C.runtime_caps(pkg)["startup_state_upgrade"]:
@@ -2265,6 +2271,17 @@ _NOTE_RES = (
     ("warn", re.compile(r'Agent "([^"]{1,80})": (\d+) allowed skills? (?:is|are) not usable in this environment'),
      lambda m: f"{m.group(2)} skill(s) of agent {m.group(1)} are not usable in this environment and were disabled "
                "(openclaw skills check)"),
+    # 2026.11.10+ doctor check core/doctor/memory-provenance (commands/doctor-memory-provenance.ts; it only reports):
+    # a curated memory file the agent no longer gets in its automatic context. The exclusion itself is older
+    # (67c06ed54f6 #127469, August 2026; silent up to 2026.11.4): agents/bootstrap-files.ts, memory/memory-artifact-provenance.ts
+    ("warn", re.compile(r'(?:Agent "([^"]{1,80})": )?((?:users/[A-Za-z0-9][A-Za-z0-9_-]{0,127}/)?(?:MEMORY|USER)\.md) '
+                        r"is excluded from automatic context: its memory provenance is ([a-z]{1,20})"),
+     lambda m: f"{m.group(2)}" + (f" of agent {m.group(1)}" if m.group(1) else "")
+     + f" is not loaded into the agent's context automatically: OpenClaw recorded its last tool write as "
+       f"{m.group(3)} (written in a turn that was not the owner's or that had web results before it, or changed "
+       "outside OpenClaw's file tools and then written by a tool again). Doctor only reports this (oc-upgrade log "
+       "has the time and session of the last recorded write); the file stays readable through the memory tools "
+       "(DOCS, \"Log: excluding USER.md from automatic memory context\")"),
     # OpenClaw 2026.9.9 (not printed by the 2026.11 lines)
     ("warn", re.compile(r'Create heartbeat monitor for agent "([^"]{1,80})" at (\S{1,20}?)\.(?:\s|$)'),
      lambda m: f"doctor created a heartbeat monitor cron job for agent {m.group(1)} (every {m.group(2)})"),
@@ -2294,7 +2311,8 @@ _NOTE_RES = (
      lambda m: f"doctor could not evaluate the scheduled-run access of {m.group(1)} automation(s) (oc-upgrade log)"),
     ("info", re.compile(r"(\d+) automations? (?:is|are) not bound to the conversation that created"),
      lambda m: f"{m.group(1)} automation(s) are recorded with their creating conversation by key only (they keep "
-               "their behaviour, without that conversation's board, memory or workspace)"),
+               "their own board and workspace; from OpenClaw 2026.11.13 an eligible detached run of them can read "
+               "that conversation's memory)"),
     ("info", re.compile(r"(\d+) automations? (?:has|have) a creating conversation with no stored chat type"),
      lambda m: f"{m.group(1)} automation(s) get no conversation memory in their runs (their creating conversation, "
                "from OpenClaw 2026.10.6 or earlier, has no stored chat type)"),
@@ -2999,7 +3017,8 @@ class Gate:
         applies it over the live files, after the gate's doctor would already have run on a half-swapped state
         (hard startup-upgrade-unfinished). One without is a crash leftover beside an untouched live tree, a plaintext
         copy of the state: a gate run deletes it (journal startup_upgrade_removed; the next start would remove it
-        too), with the staged copies of the same attempt beside the live files (STARTUP_STAGED_RE, which OpenClaw
+        too, up to 2026.11.11; from 2026.11.12 OpenClaw never removes it, so only the add-on does), with the staged
+        copies of the same attempt beside the live files (STARTUP_STAGED_RE, which OpenClaw
         never removes after a crash), unless an OpenClaw process runs. Dry-run and oc-upgrade check only say so."""
         if not self.caps()["startup_state_upgrade"]:
             return []
@@ -3574,6 +3593,9 @@ class Gate:
         un = cron_unconfigured_line(rec)
         if un:
             self.say(f"{self.pn('precheck')} info: {un}")
+        se = cron_system_event_line(rec)  # 2026.11.13+
+        if se:
+            self.say(f"{self.pn('precheck')} info: {se}")
         gone = cron_retired_review_line(rec)
         if gone:
             self.say(f"{self.pn('precheck')} info: {gone}")
@@ -3830,6 +3852,10 @@ class Gate:
             self.say(f"info: {bl}")
         for line in cron_bound_warn_lines(self.j.get("cron_binding")):
             self.warn(line)
+        for se in (cron_system_event_bound_line(self.j.get("cron_binding")),  # 2026.11.13+
+                   cron_system_event_line(self.j.get("cron_binding"))):
+            if se:
+                self.say(f"info: {se}")
         un = cron_unconfigured_line(self.j.get("cron_binding"))
         if un:
             self.say(f"info: {un}")
@@ -5704,7 +5730,7 @@ def cron_jobs_inventory(state_db):
         if isinstance(raw, dict):
             pl = raw.get("payload") if isinstance(raw.get("payload"), dict) else {}
             job = {k: raw[k] for k in ("agentId", "sessionKey", "sessionTarget", "inferenceBinding",
-                                       "authProfileBinding") if k in raw}
+                                       "authProfileBinding", "systemEventAccount") if k in raw}
             job["payload"] = {k: pl[k] for k in ("kind", "model", "fallbacks") if k in pl}
         # Skill Workshop's retired weekly curator (cron/store/load.kernel.ts isRetiredCollectionReview, 2026.10.10+:
         # deleted when the cron store is loaded for writing, hidden on a read-only load)
@@ -6060,6 +6086,18 @@ def cron_account_report(state_dir, cfg, runtime=None, doctor_migration=False, pe
             rec["bound_jobs"] = [dict(a, id=str(a["id"])[:120], name=C.redact_text(str(a["name"]))[:120])
                                  for a in bj[:CRON_REPORT_MAX]]
             rec["bound_jobs_count"] = len(bj)
+    if caps["cron_system_event_accounts"]:  # 2026.11.13+: saved system-event jobs without a recorded account
+        se = cron_system_event_jobs(jobs, default_agent_id(cfg), configured)
+        if se:
+            rec["system_event"] = [dict(a, id=str(a["id"])[:120], name=C.redact_text(str(a["name"]))[:120])
+                                   for a in se[:CRON_REPORT_MAX]]
+            rec["system_event_count"] = len(se)
+            rec["system_event_pending"] = bool(pending_copies)  # the forecast: doctor has not run yet
+        sb = cron_system_event_jobs(jobs, default_agent_id(cfg), configured, bound=True)
+        if sb and doctor_migration and not pending_copies:  # after doctor: the ones with a recorded account
+            rec["system_event_bound"] = [dict(a, id=str(a["id"])[:120], name=C.redact_text(str(a["name"]))[:120])
+                                         for a in sb[:CRON_REPORT_MAX]]
+            rec["system_event_bound_count"] = len(sb)
     # $include: the report reads only openclaw.json itself (cron_include_line); only when there are jobs to check
     inc = mig().include_paths(cfg)
     if inc and (fc["checked"] or fc["unconfigured"]):
@@ -6116,6 +6154,9 @@ def cron_load_warn_jobs(jobs, cfg, profiles_for, default_agent="main", configure
     stored_only (2026.11.10+, runtime_caps cron_load_warn_stored_only, b9d66a0da1b): the warning skips a first
     credential that is a configured key (isConfiguredKeyAuthSource, server-cron-inference.ts:143), so only the "env"
     jobs are left, and the gateway warns about them only while the variable is missing (credentialSource "none").
+    From 2026.11.13 the warning also names saved system-event jobs (cron_system_event_jobs lists those) and an
+    unbound job on the Codex runtime whose first credential is a stored profile, which doctor binds
+    (cron_doctor_binds_codex); neither is in this list.
     Read from openclaw.json only; not modelled: native runtimes. [{"id", "name", "enabled", "provider", "key"}]."""
     M = mig()
     provs = _cfg_get(cfg, "models", "providers")
@@ -6151,6 +6192,85 @@ def cron_load_warn_jobs(jobs, cfg, profiles_for, default_agent="main", configure
         out.append({"id": row.get("id"), "name": row.get("name"), "enabled": bool(row.get("enabled")),
                     "provider": r[0], "key": kind})
     return out
+
+
+def cron_system_event_jobs(jobs, default_agent="main", configured=None, bound=False):
+    """The saved system-event cron jobs that OpenClaw 2026.11.13+ treats like an unbound agentTurn job (runtime_caps
+    cron_system_event_accounts; cron/inference-binding.ts cronInferenceMigrationPayload): payload.kind "systemEvent",
+    enabled or not, any session target, without the marker systemEventAccount "session" (only jobs created with
+    2026.11.13 or later carry it; they follow their session's account and are never refused), with no recorded
+    inference account and no runtime authority. Doctor records the account of the model their session runs on when
+    that is a stored login; a job it leaves is refused at a stored login ("Automation has no recorded inference
+    account", embedded-agent-runner/run/auth-plan.ts) and named by the gateway's start warning, as before. Which
+    model a session runs on is session state the gate does not read, so the jobs are only listed.
+    Not modelled: a job whose runtime authority needs recovery. [{"id", "name", "enabled"}].
+    bound: instead the system-event jobs that have a recorded account (inferenceBinding), each with "provider" (the
+    record's, or None). Never the profile id."""
+    out = []
+    for row in jobs or []:
+        job = row.get("job")
+        if not isinstance(job, dict) or row.get("runtime_authority") or row.get("retired_review"):
+            continue
+        payload = job.get("payload") if isinstance(job.get("payload"), dict) else {}
+        b = job.get("inferenceBinding") or job.get("authProfileBinding")
+        if payload.get("kind") != "systemEvent" or job.get("systemEventAccount") == "session" or bool(b) != bound:
+            continue
+        if configured is not None and mig().cron_job_agent(job, default_agent) not in configured:
+            continue  # cancelled anyway (cron_unconfigured_line reports the agentTurn ones)
+        entry = {"id": row.get("id"), "name": row.get("name"), "enabled": bool(row.get("enabled"))}
+        if bound:
+            prov = b.get("provider") if isinstance(b, dict) else None
+            entry["provider"] = prov.strip().lower() if isinstance(prov, str) and prov.strip() else None
+        out.append(entry)
+    return out
+
+
+def cron_system_event_bound_line(rec):
+    """The info text for the saved system-event jobs of a 2026.11.13+ record that have a recorded inference account
+    after doctor (system_event_bound), or None. Job ids, names and provider ids only."""
+    sb = [a for a in (rec or {}).get("system_event_bound") or [] if isinstance(a, dict)]
+    if not sb or not _cron_caps(rec)["cron_system_event_accounts"]:
+        return None
+    n = (rec or {}).get("system_event_bound_count") or len(sb)
+    off = sum(1 for a in sb if not a.get("enabled"))
+    more = f" and {n - len(sb)} more" if n > len(sb) else ""
+    rt = printable((rec or {}).get("runtime") or "2026.11.13+")
+    return (f"{n} saved system-event cron job(s){f' ({off} of them disabled)' if off else ''} (reminders that post "
+            f"into a session) have a recorded inference account: OpenClaw {rt} doctor records the account of the "
+            "model their session runs on for such jobs (openclaw/openclaw#207275), so they are no longer refused "
+            "at a stored login. To record another account: openclaw automations edit <id> --model '<the session's "
+            "model>@<profile id>': "
+            + ", ".join(cron_job_label(a) + (f" on {printable(a.get('provider'))}" if a.get("provider") else "")
+                        for a in sb) + more)
+
+
+def cron_system_event_line(rec):
+    """The info text for a cron_account_report record of a 2026.11.13+ runtime with saved system-event jobs that have
+    no recorded inference account (system_event), or None. Before doctor ran (system_event_pending) it says what
+    doctor will do; afterwards it names the jobs doctor left. Job ids and names only."""
+    se = [a for a in (rec or {}).get("system_event") or [] if isinstance(a, dict)]
+    if not se or not _cron_caps(rec)["cron_system_event_accounts"]:
+        return None
+    n = (rec or {}).get("system_event_count") or len(se)
+    off = sum(1 for a in se if not a.get("enabled"))
+    more = f" and {n - len(se)} more" if n > len(se) else ""
+    rt = printable((rec or {}).get("runtime") or "2026.11.13+")
+    head = (f"{n} saved system-event cron job(s){f' ({off} of them disabled)' if off else ''} (reminders that post "
+            "into a session) have no recorded inference account")
+    names = ", ".join(cron_job_label(a) for a in se) + more
+    if (rec or {}).get("system_event_pending"):
+        return (head + f": OpenClaw {rt} doctor records one for such jobs too during this migration, the account of "
+                "the model their session runs on, when that is a stored login (a model on a configured key needs "
+                "none). A job it cannot settle is named in its output ('Automation <name> (<id>): ...', oc-upgrade "
+                "log) and listed again after the migration: " + names)
+    return (head + f" after doctor: either their session's model runs on a configured key (nothing to record, they "
+            f"run as before), or doctor could not choose an account (its 'Automation <name> (<id>): ...' lines in "
+            f"oc-upgrade log say why). In the second case OpenClaw {rt} refuses their runs ('Automation has no "
+            "recorded inference account'), as it did before this version, and its gateway now writes 'cron: "
+            "automation has no recorded inference account; ...' for them to OpenClaw's own log at every start, until "
+            "an account is recorded: openclaw automations edit <id> --model '<the session's model>@<profile id>' "
+            "(this records only the account). Jobs created with OpenClaw 2026.11.13 or later follow their session's "
+            "account and need none: " + names)
 
 
 def cron_bound_jobs(jobs, cfg, default_agent="main", configured=None, live=False):
@@ -9814,6 +9934,7 @@ def _status_cron(j):
     lw = cron_load_warn_line(rec)  # R6: only in the report after a 2026.11.2+ migration
     bl = cron_bound_line(rec)  # N2: likewise
     bw = [f"  WARN: {x}" for x in cron_bound_warn_lines(rec)]
+    bw += [f"  {se}" for se in (cron_system_event_bound_line(rec), cron_system_event_line(rec)) if se]  # 2026.11.13+
     if not aff:
         return fix + ([head + f"none affected ({rec['checked']} checked)"] if rec.get("checked") else []) \
             + ([f"  {lw}"] if lw else []) + ([f"  {bl}"] if bl else []) + bw + ([f"  {un}"] if un else []) \
