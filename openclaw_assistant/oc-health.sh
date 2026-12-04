@@ -180,7 +180,9 @@ gateway_pid() {
       | head -1)
   fi
   if [ -z "$pid" ]; then
-    pid=$(pgrep -f "openclaw-gateway" 2>/dev/null | head -1)
+    # the process title (OpenClaw up to 2026.11) or the kept command line of a
+    # foreground `gateway run` (2026.12+); see run.sh GATEWAY_PROC_PATTERN
+    pid=$(pgrep -f 'openclaw-gateway|/openclaw\.mjs gateway run( |$)' 2>/dev/null | head -1)
   fi
   printf '%s' "${pid:-}"
 }
