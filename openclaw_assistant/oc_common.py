@@ -777,6 +777,63 @@ RUNTIME_CAPS = (
     # cronInferenceMigrationPayload). The start warning also names an unbound job on the Codex runtime whose first
     # credential is a stored profile (58d61ea04e2 #205873, server-cron-inference.ts)
     ("cron_system_event_accounts", (2026, 11, 13, 0)),
+    # The 2026.12 release line (2026.12.1 onwards; the add-on bundles 2026.12.2, and every source file named below
+    # exists in the 2026.12.1 tag too). `openclaw gateway run` no longer upgrades the state by copy and swap
+    # (d85075e913d #205165: state-upgrade-tree.ts and the doctor-on-a-copy run are gone). Every admitted start runs
+    # upgradeStateDirectory (state-upgrade.ts, state-upgrade-startup.ts) on the live files instead: schema steps for
+    # a state or agent database below the bundled schema ("Migrated <path> in place from schema <n>."), the legacy
+    # file import, an automatic config repair when the config needs one, and two cron repairs (the scheduled tool
+    # policy, and the inference accounts when a job has none). It writes no work folder, no plan.json, no
+    # `<file>.pre-<version>` and no logs/state-upgrade-*.log; the cron repairs save
+    # `openclaw.sqlite.pre-startup-migration-<uuid>.bak` (backupDoctorSqliteDatabases). A step that fails ends the
+    # start with exit code 78 ("State migration to <build> stopped: ...", "The config is invalid (...). Run
+    # openclaw config validate before retrying the update."). A `.upgrade-*` folder with a readable plan.json that
+    # 2026.11.10-2026.11.13 left is still applied first (state-upgrade-replay.ts; it then writes
+    # `<state>/.upgraded-<version>.json`, the plan without file contents); one whose plan.json cannot be read is
+    # ignored and left, the start is no longer refused
+    ("startup_inplace_upgrade", (2026, 12, 1, 0)),
+    # OpenClaw's updater prepares releases in the state directory (be5f7fad9df #203194, src/update/store.ts:
+    # `<state>/git-install/releases/<id>/openclaw`, the launcher `<state>/git-install/openclaw-launcher.mjs`, the
+    # trial record `releases/.trial`). An update writes `<package root>/.openclaw-launcher` with the launcher's path;
+    # the package entry then imports that launcher instead of its own tree (release-launcher-forward.mjs, called from
+    # openclaw.mjs and dist/index.js) unless OPENCLAW_RELEASE_LAUNCHER_FORWARDED is "1". The RPC update.run, the
+    # automatic update and the update command stay refused under OPENCLAW_SUPERVISOR_MODE=external
+    # (server-methods/update-run.ts, update-command-run.ts); `<package root>/openclaw-install-owner.json` with owner
+    # "container-image" makes the gateway not offer update.run at all (server-startup-plugins.ts)
+    ("release_launcher", (2026, 12, 1, 0)),
+    # After it is ready, every gateway start runs `<node> <package root>/openclaw.mjs update plugins --json --channel
+    # <channel> --timeout 600` as a child (f0cd64165ca #209068; gateway/stale-install.ts, update/gateway-trial.ts
+    # schedulePluginMaintenance, update/plugins.ts): it brings the installed official plugins to the release of the
+    # running OpenClaw (convergePluginReleaseCohort) and reloads the changed ones. No variable or config key turns it
+    # off; it calls the package entry, not the add-on's wrapper
+    ("gateway_plugin_maintenance", (2026, 12, 1, 0)),
+    # On Linux a foreground `gateway run` without --token/--password on its command line keeps that command line
+    # (cli/gateway-run-argv.ts shouldPreserveGatewayProcessArgv): /proc/<pid>/cmdline stays `<node>
+    # <.../openclaw.mjs> gateway run ...`, and no process title "openclaw-gateway" is set
+    ("gateway_keeps_argv", (2026, 12, 1, 0)),
+    # No implicit model (265577c4c15 #203271): an agent without a configured primary model (agents.defaults.model,
+    # or its own) no longer runs openai/gpt-6-astra; its turns and its cron jobs without a model of their own fail
+    # with "No model is configured. Choose one in Settings -> Models, ...". Doctor writes the former implicit model
+    # into the config only when the config was last written by 2026.11.6 or earlier (meta.lastTouchedVersion,
+    # config/implicit-primary-era.ts; "Set agents.defaults.model.primary to <ref>: the model earlier releases ran
+    # when no model was configured."); 2026.11.7 to 2026.11.13 stamp their own version on every config write. With
+    # models.providers rows and no primary, the first row in the file's order is taken
+    # (agents/configured-provider-fallback.ts); earlier releases preferred openai/gpt-6-astra there
+    ("no_implicit_model", (2026, 12, 1, 0)),
+    # Cron owners (#201287): doctor saves the creator's profile as each job's owner ("Saved the recorded creator
+    # profile as the owner for N automation(s); existing tool permissions were preserved.") and disables a job whose
+    # recorded human creator has no profile id ("Paused automation <id>: the recorded creator profile has no ID.
+    # ..."; cron/store-migration.ts, doctor/cron/repair-plan.ts). A run whose owner profile no longer exists is
+    # refused ("I did not run this automation. The automation's human owner no longer exists. ...",
+    # cron/human-owner.ts). A job is no longer disabled after ten failed runs (#203106): a refused job stays enabled
+    # and fails at every due time
+    ("cron_owner_profiles", (2026, 12, 1, 0)),
+    # Two features are on unless the config says false: agents.defaults.promptCacheKeepWarm (#204219; a new key:
+    # read-only prewarm requests to the model provider that keep an idle interactive session's prompt cache alive,
+    # agents/prompt-cache-keep-warm.ts) and gateway.controlUi.experimental.templates (ClawHub Templates in the
+    # Control UI; opt-in up to 2026.11.13, templates/availability.ts). The add-on leaves both to the owner: the
+    # gate's precheck names each one the config does not set (Gate.new_defaults_info)
+    ("keep_warm_and_templates_on", (2026, 12, 1, 0)),
 )
 CAP_NAMES = tuple(n for n, _v in RUNTIME_CAPS)
 # Build-time record (Dockerfile): {"openclaw_version": ..., <cap>: true|false} for capabilities the image can
@@ -816,6 +873,9 @@ ENV_REMOVE = {
     "OPENCLAW_GATEWAY_HOST_LIFELINE", "OPENCLAW_DOCTOR_SQLITE_NOCOW_REPAIR",
     # the add-on's Supervisor credentials are for the gate's read-only backup check only
     "SUPERVISOR_TOKEN", "HASSIO_TOKEN",
+    # 2026.12 (runtime_caps release_launcher): the IPC handle of OpenClaw's release launcher; with it a gateway
+    # counts as that launcher's child (infra/supervisor-markers.ts, process-respawn.ts)
+    "OPENCLAW_LAUNCHER_IPC",
 }
 _HEAP_CAP_RE = re.compile(r"(?:^|\s)--max[-_]old[-_]space[-_]size(?:=\S*|\s+\d+)")
 
@@ -837,6 +897,9 @@ def openclaw_env():
         "OPENCLAW_NO_AUTO_UPDATE": "1",
         "OPENCLAW_SUPERVISOR_MODE": "external",
         "OPENCLAW_SERVICE_REPAIR_POLICY": "external",
+        # 2026.12 (runtime_caps release_launcher): the package entry never hands over to a release launcher named
+        # by <package root>/.openclaw-launcher; the image's own tree runs (release-launcher-forward.mjs)
+        "OPENCLAW_RELEASE_LAUNCHER_FORWARDED": "1",
         "NO_COLOR": "1",
         "FORCE_COLOR": "0",
     })

@@ -769,6 +769,11 @@ runtime_at_least() {
 # The image pins the OpenClaw version; never let the gateway apply an update on
 # its own (would bypass the image pin and any pre-upgrade backup).
 export OPENCLAW_NO_AUTO_UPDATE=1
+# OpenClaw 2026.12+: its package entry hands over to a release launcher when an
+# update left <package root>/.openclaw-launcher (release-launcher-forward.mjs).
+# With this variable it never does, whoever starts it with this environment:
+# the image's pinned, patched tree runs. (The wrapper and the gate set it too.)
+export OPENCLAW_RELEASE_LAUNCHER_FORWARDED=1
 if runtime_at_least 2026.8.0; then
   # run.sh supervises the gateway: restarts stay in-process (the gateway PID
   # stays our child, and doctor never detaches), and OpenClaw performs no
@@ -820,6 +825,17 @@ runtime_integrity_problem() {
     echo "the OpenClaw package in the container is ${actual:-missing}, but this image pins ${pinned} (changed by npm inside the container?)"
     return 0
   fi
+  # OpenClaw 2026.12+: an update converts an install to "releases" by writing the
+  # path of a launcher into <package root>/.openclaw-launcher (Git checkouts:
+  # .git/openclaw-launcher); the package entry then runs that launcher, and
+  # through it a release in the state directory, instead of the pinned tree.
+  # The image never contains this file.
+  for candidate in "${pkg_dir}/.openclaw-launcher" "${pkg_dir}/.git/openclaw-launcher"; do
+    if [ -e "$candidate" ] || [ -L "$candidate" ]; then
+      echo "the pinned OpenClaw package holds ${candidate}, which redirects it to another OpenClaw release (written by an OpenClaw update inside the container)"
+      return 0
+    fi
+  done
   # Every place an agent's shell or npm could put another `openclaw`: the
   # standard bin directories (login PATH), the runtime npm/pnpm prefixes, and the
   # persistent node-global prefix when it is enabled. Checked explicitly instead
@@ -922,6 +938,15 @@ if [ -n "$RUNTIME_PROBLEM" ]; then
 }${RUNTIME_PROBLEM}."
 fi
 
+# OpenClaw 2026.12+: its own updater keeps prepared releases, a launcher and a
+# trial record in <state>/git-install (src/update/store.ts). In this add-on that
+# updater is refused, so the folder can only come from a state that was used
+# outside the add-on (or from a bypassed safety check). The pinned OpenClaw of
+# the image runs whatever it holds (OPENCLAW_RELEASE_LAUNCHER_FORWARDED above).
+if [ -d /config/.openclaw/git-install ]; then
+  echo "WARN: /config/.openclaw/git-install exists: releases prepared by OpenClaw's own updater (from a use of this state outside the add-on). The add-on does not run them; the OpenClaw of this image runs. The folder only takes disk space: delete it if you do not need it."
+fi
+
 if [ "$STATE_NEWER" = "true" ] || [ "$OC_UPGRADE_MISSING" = "true" ] || [ -n "$RUNTIME_PROBLEM" ]; then
   hold_text="$(
     printf '%s\n' "$STATE_HOLD_REASON"
@@ -1020,8 +1045,15 @@ rm -f "${UPG_DIR}/export-request" 2>/dev/null || true
 # Session lock cleanup helpers
 # ------------------------------------------------------------------------------
 
+# How the gateway process shows up in `pgrep -f`: up to OpenClaw 2026.11 by its
+# process title "openclaw-gateway"; from 2026.12 a foreground `gateway run` on
+# Linux keeps its command line (<node> <package>/openclaw.mjs gateway run) and
+# sets no title. Other `openclaw gateway ...` commands (call, status) are not
+# the gateway and do not match.
+GATEWAY_PROC_PATTERN='openclaw-gateway|/openclaw\.mjs gateway run( |$)'
+
 gateway_running() {
-  pgrep -f "openclaw-gateway" >/dev/null 2>&1
+  pgrep -f "$GATEWAY_PROC_PATTERN" >/dev/null 2>&1
 }
 
 cleanup_session_locks() {
@@ -1873,8 +1905,9 @@ stop_gw_relay() {
 # Three tiers, tried in order of reliability:
 #   1. Port ownership via `ss -tlnp` — authoritative, but only works once
 #      the daemon has bound the port (can take 20+ s on Pi hardware).
-#   2. Process title via `pgrep -f openclaw-gateway` — works after Node.js
-#      sets process.title, which also happens late during init.
+#   2. Process title or command line via `pgrep -f` (GATEWAY_PROC_PATTERN):
+#      the title appears late during init (OpenClaw up to 2026.11); from
+#      2026.12 the command line `openclaw.mjs gateway run` is there at once.
 #   3. /proc cmdline scan — catches the daemon IMMEDIATELY after fork,
 #      before title or port bind, by matching "openclaw" in the cmdline.
 #      Excludes known PIDs (nginx, ttyd, relay, our shell, old GW_PID).
@@ -1890,8 +1923,9 @@ find_gateway_daemon_pid() {
     | head -1)
   [ -n "$pid" ] && { echo "$pid"; return 0; }
 
-  # Tier 2: process title (after Node sets process.title)
-  pid=$(pgrep -f "openclaw-gateway" 2>/dev/null | head -1)
+  # Tier 2: process title (after Node sets process.title) or, from OpenClaw
+  # 2026.12, the kept command line
+  pid=$(pgrep -f "$GATEWAY_PROC_PATTERN" 2>/dev/null | head -1)
   [ -n "$pid" ] && { echo "$pid"; return 0; }
 
   # Tier 3: scan /proc for any openclaw process we don't already know about.
@@ -2231,7 +2265,7 @@ ${hold_out}" "$hold_keep"
     fi
     _swapped_pid="$(ss -tlnp 2>/dev/null | grep ":${GATEWAY_INTERNAL_PORT} " \
       | sed -n 's/.*pid=\([0-9]*\).*/\1/p' | head -1 || true)"
-    [ -n "$_swapped_pid" ] || _swapped_pid="$(pgrep -f "openclaw-gateway" 2>/dev/null | head -1 || true)"
+    [ -n "$_swapped_pid" ] || _swapped_pid="$(pgrep -f "$GATEWAY_PROC_PATTERN" 2>/dev/null | head -1 || true)"
     if [ -n "$_swapped_pid" ] && kill -0 "$_swapped_pid" 2>/dev/null; then
       echo "ERROR: Stopping gateway PID ${_swapped_pid} (it may run the swapped OpenClaw)."
       kill -TERM "$_swapped_pid" 2>/dev/null || true

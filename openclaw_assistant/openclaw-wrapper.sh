@@ -19,15 +19,23 @@
 #     database restore-session-dependencies` (OpenClaw 2026.11.10+): they copy
 #     the state into plaintext files the add-on does not track, or replace it.
 #     `database migration-capture capabilities` only prints JSON and passes.
+#   - `openclaw setup --terminal-path <launcher>` (OpenClaw 2026.12+): it adds
+#     a directory with another `openclaw` launcher to the PATH of new shells
+#     (the shell profile under /config), in front of this wrapper.
 #   - while the add-on holds OpenClaw (hold.txt present), every command except
 #     a small read-only allow-list.
-# OC_ADDON_UNSAFE=1 bypasses the doctor, database and HOLD checks (support-guided
+# OC_ADDON_UNSAFE=1 bypasses the doctor, database, setup and HOLD checks (support-guided
 # recovery only); an OC_UPGRADE_DIR other than the add-on's hides its HOLD
 # marker, so it gets the same warning. Everything that is allowed is exec'd
 # unchanged, with the image's Node — no extra process is left behind for
 # run.sh's gateway detection to see. The migration gate calls the package
 # entry with that Node directly and never comes through here.
 set -u
+
+# OpenClaw 2026.12+: the package entry hands over to a release launcher when an
+# update left <package root>/.openclaw-launcher (release-launcher-forward.mjs).
+# With this variable it never does: the image's pinned, patched tree runs.
+export OPENCLAW_RELEASE_LAUNCHER_FORWARDED=1
 
 # The directory this wrapper was installed into (the image installs it as
 # /usr/local/libexec/oc-addon/openclaw, next to the files it reads).
@@ -146,7 +154,8 @@ doctor_is_read_only() {
   for r in ${rest[@]+"${rest[@]}"}; do
     for f in --fix --repair --yes --force --generate-gateway-token --allow-exec \
              --state-sqlite --session-sqlite --session-sqlite-store \
-             --session-sqlite-agent --session-sqlite-all-agents; do
+             --session-sqlite-agent --session-sqlite-all-agents \
+             --client-credentials; do
       if [ "$r" = "$f" ] || [ "${r%%=*}" = "$f" ]; then
         return 1
       fi
@@ -222,6 +231,20 @@ database_refused() {
   return 1
 }
 
+# OpenClaw 2026.12 `setup --terminal-path <launcher>` (register.setup.ts): no
+# setup runs; it writes a PATH entry for an app-managed launcher into the shell
+# profile. The hidden alias `crestodian` has no such option.
+setup_terminal_path_refused() {
+  [ "$cmd" = "setup" ] || return 1
+  local r
+  for r in ${rest[@]+"${rest[@]}"}; do
+    if [ "$r" = "--terminal-path" ] || [ "${r%%=*}" = "--terminal-path" ]; then
+      return 0
+    fi
+  done
+  return 1
+}
+
 hold_allows() {
   local sub
   case "$cmd" in
@@ -294,6 +317,14 @@ if database_refused; then
 openclaw database migration-capture create|restore and database restore-session-dependencies are not run by hand in this add-on.
 They copy OpenClaw's state, with its secrets, into plaintext files the add-on does not track, or replace it outside the add-on's backup and migration steps.
 Back up with an encrypted Home Assistant backup of the add-on instead. Read-only: openclaw database migration-capture capabilities
+EOF
+  exit 2
+fi
+
+if setup_terminal_path_refused; then
+  cat >&2 <<'EOF'
+openclaw setup --terminal-path is disabled in this Home Assistant add-on.
+It would put another openclaw launcher on the PATH of new shells, in front of the add-on's wrapper for the pinned OpenClaw.
 EOF
   exit 2
 fi

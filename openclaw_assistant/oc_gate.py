@@ -209,7 +209,7 @@ ADVICE = {
                                   "a different PID namespace, wait 90 s after the previous stop first",
     "doctor-plugin-source-unprepared": "oc-upgrade retry (the held run continues at its doctor pass). Doctor stopped "
                                        "before its config repair because it would have loaded a plugin's setup code "
-                                       "it had not prepared (OpenClaw 2026.11.10 to 2026.11.13, openclaw/openclaw#205695; "
+                                       "it had not prepared (OpenClaw 2026.11.10 to 2026.12.2, openclaw/openclaw#205695; "
                                        "the add-on's dist patch doctor-restore-env-refs-deferral fixes it). If the same "
                                        "reason comes back after the retry, the image lacks the fix: update the "
                                        "add-on to a build that carries it, then oc-upgrade retry, or restore the "
@@ -291,9 +291,12 @@ ADVICE = {
                      "to keep it, restore the encrypted Home Assistant backup of the previous add-on version, run "
                      "openclaw agents add <id> --workspace <ws> --agent-dir <dir> --non-interactive there, then "
                      "update again",
-    # OpenClaw 2026.11.10+ (runtime_caps startup_state_upgrade): the gateway start's own copy-and-swap upgrade
-    "startup-upgrade-pending": "the gateway start would copy the state and upgrade the copy outside the gate (plaintext "
-                               "copies, see the reason). For an agent folder you no longer use (neither configured nor "
+    # OpenClaw 2026.11.10+ (runtime_caps startup_state_upgrade): the gateway start's own upgrade of the state, by copy
+    # and swap up to 2026.11.13, on the live files from 2026.12 (startup_inplace_upgrade)
+    "startup-upgrade-pending": "the gateway start would upgrade the state itself, outside the gate (OpenClaw 2026.11: "
+                               "on a plaintext copy of the state that it then swaps in; OpenClaw 2026.12: one-way on "
+                               "the live files, without the gate's backup check; see the reason). For an agent folder "
+                               "you no longer use (neither configured nor "
                                "registered, e.g. restored from an older backup): move it out of /config/.openclaw/agents "
                                "(it is in your encrypted backup). Otherwise, and for a leftover .upgrade-* folder: "
                                "oc-upgrade retry --doctor, so that the gate's doctor migrates in place",
@@ -301,11 +304,13 @@ ADVICE = {
                                   "(plan.json) in /config/.openclaw: some live files may already be replaced. Do not "
                                   "delete it. Let OpenClaw finish the swap: in the add-on terminal run OC_ADDON_UNSAFE=1 "
                                   "openclaw gateway run, wait for \"Finished an interrupted state upgrade\", stop it with "
-                                  "Ctrl+C, then oc-upgrade retry. Or restore the encrypted Home Assistant backup",
+                                  "Ctrl+C, then oc-upgrade retry. Or restore the encrypted Home Assistant backup (also "
+                                  "when that line never comes: OpenClaw 2026.12 skips a plan.json it cannot read and "
+                                  "leaves the folder)",
     "startup-upgrade-leftover": "delete the listed .upgrade-* folder in /config/.openclaw by hand (it holds no swap "
                                 "plan: an unfinished plaintext copy of the state; the live files are untouched), then "
                                 "oc-upgrade retry",
-    "pc-startup-upgrade": "after the migration the gateway start would still copy and upgrade the state (see the "
+    "pc-startup-upgrade": "after the migration the gateway start would still upgrade the state itself (see the "
                           "reason): move an agent folder you no longer use out of /config/.openclaw/agents (it is in "
                           "your encrypted backup), or fix what doctor reported for it (oc-upgrade log), then oc-upgrade "
                           "retry --doctor",
@@ -986,10 +991,11 @@ def _startup_state_version(sdb):
     return max(uv, v)
 
 
-def startup_upgrade_pending(state_dir, s_target, a_target, cfg=None):
-    """What the next gateway start of OpenClaw 2026.11.10+ would upgrade by copy and swap: a mirror of
+def startup_upgrade_pending(state_dir, s_target, a_target, cfg=None, inplace=False):
+    """What the next gateway start of OpenClaw 2026.11.10+ would upgrade itself: a mirror of
     isStateUpgradePending and discoverDatabases (state-upgrade.ts). Read-only; never raises (a stop request still
-    does). Returns {"work_dirs": [{"name", "plan"}], "outdated": [{"path", "kind", "id", "uv", "role"}]}; nothing in
+    does). inplace (runtime_caps startup_inplace_upgrade, OpenClaw 2026.12): that start migrates on the live files
+    (state-upgrade-databases.ts discoverDatabases, outdatedDatabases); the rules that differ are at the end. Returns {"work_dirs": [{"name", "plan"}], "outdated": [{"path", "kind", "id", "uv", "role"}]}; nothing in
     either means the gateway starts on the state as it is. As there:
     - every `.upgrade-*` entry of the state dir counts; plan: it holds plan.json (an interrupted swap, which the next
       start applies over the live files before anything else). From 2026.11.12 only a directory with plan.json
@@ -1004,6 +1010,14 @@ def startup_upgrade_pending(state_dir, s_target, a_target, cfg=None):
       an unreadable one) stays a target;
     - a database below a symlinked directory is no target (canSwap); version 0 is never upgraded; a database that
       cannot be read counts (uv None: that start would fail on it).
+    With inplace: a database below a symlinked directory is a target too (nothing is renamed), and a state database
+    at version 0 is not migrated but no longer turns the agents' migration off. That start leaves out only the store
+    of a completed deletion that keeps its files (readRetainedAgentDeletionIds: cleanup_completed=1 AND
+    delete_files=0, matched by the folder name) and migrates a store with a pending deletion or one held by the
+    reconstruction like any other. Those two stay out of this list all the same: the gate's doctor does not migrate
+    them either (held_store_skip), so a HOLD for them could not be resolved; the gate reports them as held. A
+    `.upgrade-*` folder with plan.json is still applied first (state-upgrade-replay.ts). Not mirrored: a registered
+    or configured agent database outside agents/<id>/agent/.
     role of an agent store: "configured" (openclaw.json), "registered" (agent_databases) or "orphan"."""
     state_dir = Path(state_dir)
     cfg = cfg if isinstance(cfg, dict) else {}
@@ -1023,15 +1037,15 @@ def startup_upgrade_pending(state_dir, s_target, a_target, cfg=None):
     errors = (sqlite3.Error, C.NodeQueryError, C.SchemaUnknown, OSError, ValueError, TypeError)
     snapshot = False  # startup reads the deletion journal only from a readable state database at a version above 0
     if _is_sqlite_file(sdb):
-        swap = _can_swap(state_dir, sdb)
+        swap = inplace or _can_swap(state_dir, sdb)
         if swap or agents:
             try:
                 sv = _startup_state_version(sdb)
             except errors:
                 sv = None
-            if swap and sv == 0:
+            if swap and sv == 0 and not inplace:
                 return res  # "an uninitialized shared store keeps the normal bootstrap path"
-            if swap and (sv is None or sv < s_target):
+            if swap and (sv is None or sv < s_target) and not (inplace and sv == 0):
                 res["outdated"].append({"path": "state/openclaw.sqlite", "kind": "state", "id": None, "uv": sv,
                                         "role": "state"})
             snapshot = sv is not None and sv != 0 and bool(agents)
@@ -1052,7 +1066,7 @@ def startup_upgrade_pending(state_dir, s_target, a_target, cfg=None):
             continue
         if real in journal and (real not in owners or owners[real] in deleted):
             continue  # a surviving owner of another agent keeps it a target (createAgentDatabaseDeletionClassifier)
-        if not _is_sqlite_file(pth) or not _can_swap(state_dir, pth):
+        if not _is_sqlite_file(pth) or not (inplace or _can_swap(state_dir, pth)):
             continue
         try:
             v = db_uv(pth)
@@ -1087,12 +1101,16 @@ def startup_upgrade_items(pend, s_target, a_target, held=None):
     return items
 
 
-def startup_upgrade_text(pend, runtime, s_target, a_target, held=None):
-    """'the gateway start of OpenClaw <runtime> would upgrade the state by copy and swap: <items>' (HOLD reasons)."""
+def startup_upgrade_text(pend, runtime, s_target, a_target, held=None, inplace=False):
+    """'the gateway start of OpenClaw <runtime> would upgrade the state by copy and swap: <items>' (HOLD reasons);
+    inplace (runtime_caps startup_inplace_upgrade): '... would migrate the state itself, on the live files: ...'."""
     items = startup_upgrade_items(pend, s_target, a_target, held)
-    return (f"the gateway start of OpenClaw {runtime} would upgrade the state by copy and swap (a full plaintext copy "
-            f"in {UPGRADE_WORK_PREFIX}*, then the replaced files kept as *.pre-{runtime}): " + "; ".join(items[:6])
-            + (f" (+{len(items) - 6} more)" if len(items) > 6 else ""))
+    head = (f"the gateway start of OpenClaw {runtime} would migrate the state itself, on the live files (one-way, "
+            "outside the gate and its backup check; a .upgrade-* folder with a swap plan is applied first): "
+            if inplace else
+            f"the gateway start of OpenClaw {runtime} would upgrade the state by copy and swap (a full plaintext copy "
+            f"in {UPGRADE_WORK_PREFIX}*, then the replaced files kept as *.pre-{runtime}): ")
+    return head + "; ".join(items[:6]) + (f" (+{len(items) - 6} more)" if len(items) > 6 else "")
 
 
 def _pid_alive(pid):
@@ -1682,15 +1700,17 @@ def plan(apply=False, emit=out):
 
 def plan_startup_upgrade(gp, pkg, cfg, held=None):
     """decide()'s ctx "startup" (runtime_caps startup_state_upgrade): None, or {"plan", "message"} when the gateway
-    start of the bundled OpenClaw would upgrade the state by copy and swap. A `.upgrade-*` folder without plan.json
+    start of the bundled OpenClaw would upgrade the state itself (by copy and swap; from 2026.12 on the live files,
+    runtime_caps startup_inplace_upgrade). A `.upgrade-*` folder without plan.json
     alone is no reason: that start only removes it (state-upgrade.ts; from 2026.11.12 it leaves it alone) and copies
     nothing. A check that fails counts as
-    pending: that start would copy the state outside the gate (rule), so the gate holds instead (B11 does not
-    apply)."""
+    pending: that start would copy or migrate the state outside the gate (rule), so the gate holds instead (B11
+    does not apply)."""
     if not C.runtime_caps(pkg)["startup_state_upgrade"]:
         return None
+    inplace = C.runtime_caps(pkg)["startup_inplace_upgrade"]
     try:
-        pend = startup_upgrade_pending(gp["STATE"], pkg["schema_state"], pkg["schema_agent"], cfg)
+        pend = startup_upgrade_pending(gp["STATE"], pkg["schema_state"], pkg["schema_agent"], cfg, inplace=inplace)
     except C.Stopped:
         raise
     except Exception as exc:  # noqa: BLE001 - see the docstring
@@ -1699,7 +1719,8 @@ def plan_startup_upgrade(gp, pkg, cfg, held=None):
     if not (pend["outdated"] or any(w["plan"] for w in pend["work_dirs"])):
         return None
     return {"plan": any(w["plan"] for w in pend["work_dirs"]),
-            "message": startup_upgrade_text(pend, pkg["version"], pkg["schema_state"], pkg["schema_agent"], held)}
+            "message": startup_upgrade_text(pend, pkg["version"], pkg["schema_state"], pkg["schema_agent"], held,
+                                            inplace=inplace)}
 
 
 def plan_fixup_lines(d, gp):
@@ -2331,6 +2352,21 @@ _NOTE_RES = (
     ("warn", re.compile(r'Retained (?:model reference )?"?([^"\s]{1,120}?)"? for agent "([^"]{1,80})": (.{1,160}?)\.'),
      lambda m: f"doctor kept the retired model {m.group(1)} for agent {m.group(2)} ({m.group(3)}); choose a current "
                "model for it"),
+    # OpenClaw 2026.12 (runtime_caps cron_owner_profiles; doctor/cron/repair-plan.ts appendHumanOwnerRepairSummary)
+    ("warn", re.compile(r"Paused automation ([A-Za-z0-9][A-Za-z0-9_.:-]{0,79}): the recorded creator profile has no ID"),
+     lambda m: f"doctor paused automation {m.group(1)}: its recorded human creator has no profile id, so no owner "
+               "could be saved for it. Select its owner on the Automations page of the Control UI, review it, then "
+               "re-enable it (openclaw automations enable <id>)"),
+    ("info", re.compile(r"Saved the recorded creator profile as the owner for (\d+) automations?"),
+     lambda m: f"doctor saved the creator's profile as the owner of {m.group(1)} automation(s) (tool permissions "
+               "unchanged); OpenClaw refuses a run whose owner profile no longer exists"),
+    # OpenClaw 2026.12 (runtime_caps no_implicit_model; doctor/shared/implicit-openai-primary.ts): only for a config
+    # last written by 2026.11.6 or earlier
+    ("warn", re.compile(r"Set (agents\.(?:defaults|entries\.[A-Za-z0-9_-]{1,64})\.model\.primary) to (\S{1,120}?): the "
+                        r"model earlier releases ran"),
+     lambda m: f"doctor wrote {m.group(2)} into {m.group(1)}: no model was configured there, and this OpenClaw no "
+               "longer picks one by itself (it is the model the earlier releases ran; choose another in the Control "
+               "UI under Settings, Models, or with openclaw models set <provider/model>)"),
 )
 
 
@@ -2940,6 +2976,10 @@ class Gate:
         self.delegation_check()
         # 11h model rows without an API (WARN only)
         self.provider_api_check()
+        # 11i agents without a primary model on an OpenClaw without an implicit one (WARN only)
+        self.primary_model_check()
+        # 11j features that are on by default from 2026.12 (information only)
+        self.new_defaults_info()
         b = self.budget()
         if self.j is not None:
             self.j["budget"] = b
@@ -2973,8 +3013,11 @@ class Gate:
                                "that agent's database (a plaintext copy that is kept), and otherwise refuses it, "
                                "which stops doctor after the other databases are migrated (hard HOLD "
                                "doctor-migration-refused): move such a folder out of agents/ instead of accepting. "
-                               + ("The gateway opens it read-only at each start; if it is still below the target, every "
-                                  "start copies the state to upgrade it, so the gate holds then (pc-startup-upgrade). "
+                               + (("The gateway opens it at each start; if it is still below the target, the start "
+                                   "migrates it itself, so the gate holds then (pc-startup-upgrade). "
+                                   if self.caps()["startup_inplace_upgrade"] else
+                                   "The gateway opens it read-only at each start; if it is still below the target, every "
+                                   "start copies the state to upgrade it, so the gate holds then (pc-startup-upgrade). ")
                                   if self.caps()["startup_state_upgrade"] else "The gateway does not open it. ")
                                + "The gate checks that it is readable (quick_check, foreign keys) but not its schema "
                                "afterwards; what doctor did is in the gate's final lines and oc-upgrade status",
@@ -3915,6 +3958,30 @@ class Gate:
             self.warn(f"{self.pn('precheck')} {provider_api_text(rows, apis, self.pkg['version'])}")
         return None
 
+    def primary_model_check(self):
+        """Precheck 11i (WARN, never a HOLD): agents without a configured primary model on an OpenClaw that picks
+        none itself (runtime_caps no_implicit_model, openclaw/openclaw#203271). Read-only; agent and provider ids
+        only."""
+        if not self.caps()["no_implicit_model"]:
+            return None
+        ids = agents_without_primary(self.cfg)
+        if ids:
+            self.warn(f"{self.pn('precheck')} {no_primary_text(ids, self.cfg, self.pkg['version'])}")
+        return None
+
+    def new_defaults_info(self):
+        """Precheck 11j (information only; runtime_caps keep_warm_and_templates_on): the two features OpenClaw 2026.12
+        turns on unless the config says false, for each one the config does not set. Key names only."""
+        if not self.caps()["keep_warm_and_templates_on"]:
+            return None
+        unset = [(path, what) for path, what in NEW_DEFAULTS_2026_12
+                 if not isinstance(_cfg_get(self.cfg, *path.split(".")), bool)]
+        if unset:
+            self.say(f"{self.pn('precheck')} info: OpenClaw {self.pkg['version']} turns on what this config does not "
+                     "set: " + "; ".join(f"{path} ({what})" for path, what in unset)
+                     + ". To turn one off after the update: openclaw config set <key> false")
+        return None
+
     def output_cap_info(self):
         """Precheck 11f (openclaw/openclaw#193899, not in OpenClaw's changelog; information only): from 2026.11.3 a
         model row of openclaw.json without maxTokens (row or provider level) gets an output cap sized from its context
@@ -4650,19 +4717,26 @@ class Gate:
         if cls["schema_verdict"] != "ok":
             hard("pc-schema", "; ".join(self.pc_schema_items(cls, cfg) + cls["newer"]) or "schema verdict not ok")
         # pc-startup-upgrade (hard; OpenClaw 2026.11.10+): nothing left that the gateway start would copy and upgrade
-        # outside the gate. Hard only for what that start upgrades: an orphan doctor left below the target, a store
+        # (2026.12: migrate on the live files) outside the gate. Hard only for what that start upgrades: an orphan
+        # doctor left below the target, a store
         # whose deletion history is unavailable ("deletion journal unavailable", "deletion history needs repair"),
-        # any .upgrade-* entry. Stores the deletion journal or its reconstruction holds stay information below.
-        pend = startup_upgrade_pending(p["STATE"], self.pkg["schema_state"], self.pkg["schema_agent"], cfg) \
+        # any .upgrade-* entry. Stores the deletion journal or its reconstruction holds stay information below (the
+        # 2026.12 start migrates those with a pending deletion or a reconstruction hold itself; startup_upgrade_pending).
+        inplace = self.caps()["startup_inplace_upgrade"]
+        pend = startup_upgrade_pending(p["STATE"], self.pkg["schema_state"], self.pkg["schema_agent"], cfg,
+                                       inplace=inplace) \
             if self.caps()["startup_state_upgrade"] else {"work_dirs": [], "outdated": []}
         if pend["work_dirs"] or pend["outdated"]:
             hard("pc-startup-upgrade", startup_upgrade_text(pend, self.pkg["version"], self.pkg["schema_state"],
-                                                            self.pkg["schema_agent"], held_map))
+                                                            self.pkg["schema_agent"], held_map, inplace=inplace))
         if cls["held"]:
             self.say("7/8 info: held agent database(s) left at their schema, not checked: "
                      + ", ".join(f"{h['path']} (agent {h['id']}, schema {h['uv']}: {held_reason_text(h['reason'])})"
                                  for h in cls["held"])
-                     + ("; the gateway does not open them, and its start does not upgrade them"
+                     + (f"; the gateway start of OpenClaw {self.pkg['version']} migrates such a store itself, on the "
+                        "live file, unless its deletion is complete (then it leaves it alone)"
+                        if self.caps()["startup_inplace_upgrade"] else
+                        "; the gateway does not open them, and its start does not upgrade them"
                         if self.caps()["startup_state_upgrade"] else "; the gateway does not open them"))
         summary.append(f"schema {self.pkg['schema_state']}/{self.pkg['schema_agent']}")
         if self.caps()["startup_state_upgrade"]:
@@ -4916,7 +4990,8 @@ class Gate:
             self.say(C.redact_text(f"info: doctor removed retired model {old} from {path} (it inherits the default "
                                    "model)"))
         for o in outcomes:  # D11: a WARN where something is left for the user
-            text = orphan_outcome_text(o, self.pkg["schema_agent"], self.caps()["startup_state_upgrade"])
+            text = orphan_outcome_text(o, self.pkg["schema_agent"], self.caps()["startup_state_upgrade"],
+                                       self.caps()["startup_inplace_upgrade"])
             if o["outcome"] in ("migrated", "gone") and not o["set_aside"]:
                 self.say(f"info: {text}")
             else:
@@ -7054,6 +7129,67 @@ def _has_text(v):
     return isinstance(v, str) and bool(v.strip())
 
 
+IMPLICIT_MODEL_LAST = (2026, 11, 6, 0)  # config/implicit-primary-era.ts LAST_IMPLICIT_PRIMARY_RELEASE
+# OpenClaw 2026.12 (runtime_caps keep_warm_and_templates_on): on unless the config holds false
+NEW_DEFAULTS_2026_12 = (
+    ("agents.defaults.promptCacheKeepWarm", "read-only prewarm requests to the model provider that keep the prompt "
+                                            "cache of an idle chat warm; they count as model usage"),
+    ("gateway.controlUi.experimental.templates", "ClawHub Templates in the Control UI: discover and add agent "
+                                                 "templates"),
+)
+
+
+def agents_without_primary(cfg):
+    """The configured agents that rely on a model OpenClaw picks itself: [] when agents.defaults.model names a
+    primary, else the ids whose own model (agents.entries.<id>.model, agents.list[].model; a string or
+    {primary, ...}) names none (config/implicit-primary-era.ts hasAgentWithoutPrimary; an install without an agent
+    list has the one agent "main"). Read-only; ids only."""
+    def primary(v):
+        v = v.get("primary") if isinstance(v, dict) else v
+        return bool(isinstance(v, str) and v.strip())
+    agents = cfg.get("agents") if isinstance(cfg, dict) and isinstance(cfg.get("agents"), dict) else {}
+    defaults = agents.get("defaults") if isinstance(agents.get("defaults"), dict) else {}
+    if primary(defaults.get("model")):
+        return []
+    own = {}
+    for e in agents.get("list") if isinstance(agents.get("list"), list) else []:
+        if isinstance(e, dict) and isinstance(e.get("id"), str) and e["id"].strip():
+            own[e["id"].strip()] = primary(e.get("model")) or own.get(e["id"].strip(), False)
+    entries = agents.get("entries") if isinstance(agents.get("entries"), dict) else {}
+    for k, e in entries.items():
+        if isinstance(k, str) and k.strip():
+            own[k.strip()] = (isinstance(e, dict) and primary(e.get("model"))) or own.get(k.strip(), False)
+    if not own:
+        own = {"main": False}
+    return sorted(a for a, has in own.items() if not has)
+
+
+def no_primary_text(ids, cfg, runtime):
+    """The precheck WARN for agents_without_primary (runtime_caps no_implicit_model): what the bundled OpenClaw does
+    for them, by what the config holds. Names agent ids and provider ids only."""
+    lt = _cfg_get(cfg, "meta", "lastTouchedVersion")
+    ltv = C.version_tuple(lt) if isinstance(lt, str) else None
+    provs = _cfg_get(cfg, "models", "providers")
+    rows = [k for k, v in provs.items() if isinstance(k, str) and isinstance(v, dict)
+            and isinstance(v.get("models"), list) and v["models"]] if isinstance(provs, dict) else []
+    head = (f"model selection: {len(ids)} agent(s) have no primary model configured ("
+            + ", ".join(printable(i) for i in ids[:8]) + (f", +{len(ids) - 8} more" if len(ids) > 8 else "")
+            + f"), and OpenClaw {runtime} no longer runs a model of its own choice for them (earlier releases ran "
+              "openai/gpt-6-astra). ")
+    if lt is None or (ltv is not None and ltv <= IMPLICIT_MODEL_LAST):
+        return head + ("This config was last written by OpenClaw 2026.11.6 or earlier, so doctor writes that former "
+                       "model into the config during this migration (its line is repeated at the end of the run).")
+    if rows:
+        return head + (f"It takes the first model of models.providers instead ({printable(rows[0])} comes first in "
+                       "openclaw.json), which can be another model than before. To choose: Control UI, Settings, "
+                       "Models, or openclaw models set <provider/model>, before or after the update.")
+    return head + ("After the update their chats, and their cron jobs without a model of their own, answer \"No model "
+                   "is configured\" until one is chosen: Control UI, Settings, Models (it opens there by itself), "
+                   "/model <provider/model> in a chat, or openclaw models set <provider/model>. Doctor does not "
+                   "set one: it does so only for a config last written by OpenClaw 2026.11.6 or earlier, and this "
+                   f"one was written by {printable(lt)}.")
+
+
 def provider_api_rows(cfg):
     """[(provider, [model ids])] for the models.providers.<p> blocks of openclaw.json that set neither api nor baseUrl
     and hold model rows that set neither: OpenClaw 2026.11.10+ (runtime_caps config_rows_openai_default) runs such a
@@ -8000,10 +8136,11 @@ def orphan_outcomes(state_dir, orphans, a_target, since=None):
     return out
 
 
-def orphan_outcome_text(o, a_target=None, startup_upgrade=False):
+def orphan_outcome_text(o, a_target=None, startup_upgrade=False, inplace=False):
     """The finalize/status text of an orphan_outcomes entry. startup_upgrade: the gateway start upgrades outdated
     stores by copy and swap (runtime_caps startup_state_upgrade, OpenClaw 2026.11.10+): it opens an orphan read-only at
-    each start, and one below the target makes it copy the state."""
+    each start, and one below the target makes it copy the state. inplace (startup_inplace_upgrade, 2026.12): that
+    start migrates such a store itself, on the live file."""
     head = f"orphan agent database {printable(o.get('path'))} (agent {printable(o.get('id'))}, schema " \
            f"{o.get('uv') if o.get('uv') is not None else 'unreadable'} before): "
     aside = ", ".join(printable(x) for x in o.get("set_aside") or [])
@@ -8018,7 +8155,9 @@ def orphan_outcome_text(o, a_target=None, startup_upgrade=False):
     elif out == "not-migrated":
         text = (f"still at schema {o.get('uv_after')}" + (f" (target {a_target})" if a_target else "")
                 + ": doctor did not migrate it (refused or held back; oc-upgrade log says why); "
-                + ("the gateway start would copy the state to upgrade it (pc-startup-upgrade)" if startup_upgrade else
+                + ("the gateway start would migrate it itself, on the live file (pc-startup-upgrade)"
+                   if startup_upgrade and inplace else
+                   "the gateway start would copy the state to upgrade it (pc-startup-upgrade)" if startup_upgrade else
                    "the gateway does not open it"))
     elif out == "gone":
         text = "gone after doctor"
@@ -9008,14 +9147,23 @@ def hold_after_start(code, last_rc=None, emit=out):
                    "/tmp/openclaw/openclaw-<YYYY-MM-DD>.log, fix, then `oc-upgrade retry`; for plugin problems "
                    "`oc-upgrade retry --doctor` (re-runs doctor, updates plugins)")
         if g.pkg and C.runtime_caps(g.pkg)["startup_state_upgrade"]:
-            # OpenClaw 2026.11.10+: the start may have failed in its own copy-and-swap upgrade (state-upgrade.ts)
-            pend = startup_upgrade_pending(gp["STATE"], g.pkg["schema_state"], g.pkg["schema_agent"], cfg)
+            # OpenClaw 2026.11.10+: the start may have failed in its own upgrade of the state (state-upgrade.ts): by
+            # copy and swap up to 2026.11.13, on the live files from 2026.12 (no rollback of the steps already made)
+            inplace = C.runtime_caps(g.pkg)["startup_inplace_upgrade"]
+            pend = startup_upgrade_pending(gp["STATE"], g.pkg["schema_state"], g.pkg["schema_agent"], cfg,
+                                           inplace=inplace)
             if pend["work_dirs"] or pend["outdated"]:
-                msg += ("; " + startup_upgrade_text(pend, g.pkg["version"], g.pkg["schema_state"], g.pkg["schema_agent"])
-                        + ". In the add-on log, the gateway's lines \"State upgrade to <version> stopped: ...\" (disk "
-                          "full or an I/O error; nothing was changed), \"State upgrade to <version> not applied: ...\" "
-                          "(the upgraded config is invalid; nothing was changed) and \"State upgrade chain failed at "
-                          "...\" say what happened")
+                msg += ("; " + startup_upgrade_text(pend, g.pkg["version"], g.pkg["schema_state"], g.pkg["schema_agent"],
+                                                    inplace=inplace)
+                        + (". In the add-on log, the gateway's line \"State migration to <build> stopped: ... Free "
+                           "disk space, keep the recovery files in <state dir>, and start the Gateway again.\" (disk "
+                           "full or an I/O error; the steps made before it stay), \"The config is invalid (...). Run "
+                           "openclaw config validate before retrying the update.\" or the error of the failed "
+                           "migration step says what happened" if inplace else
+                           ". In the add-on log, the gateway's lines \"State upgrade to <version> stopped: ...\" (disk "
+                           "full or an I/O error; nothing was changed), \"State upgrade to <version> not applied: ...\" "
+                           "(the upgraded config is invalid; nothing was changed) and \"State upgrade chain failed at "
+                           "...\" say what happened"))
                 nxt = ADVICE["startup-upgrade-unfinished"] if any(w["plan"] for w in pend["work_dirs"]) else \
                     ("if the gateway said the disk is full, free space first. Then, for an agent folder you no longer "
                      "use (neither configured nor registered): move it out of /config/.openclaw/agents (it is in your "
@@ -10303,12 +10451,13 @@ def status_lines():
                 L.append(f"  GLM thinking levels (G1): not applied to {refs} ({g1.get('reason')})")
         L += _status_cron(j)  # full5
         try:
-            startup = C.runtime_caps(C.runtime_package())["startup_state_upgrade"]
+            _caps = C.runtime_caps(C.runtime_package())
+            startup, inplace = _caps["startup_state_upgrade"], _caps["startup_inplace_upgrade"]
         except C.RuntimePackageError:
-            startup = False
+            startup = inplace = False
         for o in j.get("orphan_outcomes") or []:  # D11
             if isinstance(o, dict):
-                L.append("  " + orphan_outcome_text(o, startup_upgrade=startup))
+                L.append("  " + orphan_outcome_text(o, startup_upgrade=startup, inplace=inplace))
     else:
         L.append("Gate: no run recorded.")
     m = load_marker()
