@@ -209,7 +209,7 @@ ADVICE = {
                                   "a different PID namespace, wait 90 s after the previous stop first",
     "doctor-plugin-source-unprepared": "oc-upgrade retry (the held run continues at its doctor pass). Doctor stopped "
                                        "before its config repair because it would have loaded a plugin's setup code "
-                                       "it had not prepared (OpenClaw 2026.11.10 to 2026.11.13, openclaw/openclaw#205695; "
+                                       "it had not prepared (OpenClaw 2026.11.10 to 2026.12.2, openclaw/openclaw#205695; "
                                        "the add-on's dist patch doctor-restore-env-refs-deferral fixes it). If the same "
                                        "reason comes back after the retry, the image lacks the fix: update the "
                                        "add-on to a build that carries it, then oc-upgrade retry, or restore the "
