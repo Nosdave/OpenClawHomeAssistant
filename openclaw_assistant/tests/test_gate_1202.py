@@ -348,6 +348,9 @@ class ImageAndScriptTests(unittest.TestCase):
                       self.RUN)
         self.assertIn("which redirects it to another OpenClaw release", self.RUN)
         self.assertIn("if [ -d /config/.openclaw/git-install ]; then", self.RUN)
+        # 2026.12.3: OPENCLAW_LAUNCHER_IPC wins over OPENCLAW_NO_RESPAWN in the restart decision (#211114)
+        unset = self.RUN.split("\nunset INVOCATION_ID ", 1)[1].split("\nwhile ", 1)[0]
+        self.assertIn("OPENCLAW_LAUNCHER_IPC", unset)
 
     def test_the_image_names_itself_as_the_owner_of_the_install(self):
         lines = [ln for ln in self.DOCKERFILE.splitlines()

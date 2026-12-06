@@ -2539,6 +2539,16 @@ runs with 2026.12.2.
   This lowers memory use, and it is no memory limit. `standard` or `lean` sets it
   explicitly (restart the add-on). It is separate from the add-on's own
   [resource profiles](#8a-resource-profiles). Read in source.
+- **What 2026.12.3 adds to 2026.12.2.** This version was first prepared with 2026.12.2;
+  2026.12.3 keeps its schemas, defaults and the commands the add-on uses. Changes you may
+  notice: leftovers of an interrupted `openclaw plugins install` (`.openclaw-install-*`
+  folders) no longer load (openclaw/openclaw#211376); attachments from senders, local PDFs
+  and imported history are no longer wrapped as external untrusted content, web downloads
+  still are (#211624); read-only Control UI users see a reduced settings view (#211822);
+  Telegram interactions run with the permissions of the sender who triggered them
+  (#211783); script automations' background `exec` returns again (#210836); memory search
+  returns indexed results while indexing catches up (#211775); `openclaw reset` needs
+  `--allow-partial` for a partial reset (#210992). Read in source and OpenClaw's changelog.
 - **Two more wrapper rules.** `openclaw setup --terminal-path <launcher>` is refused (exit
   code 2): it would add a directory with another `openclaw` launcher to the PATH of new
   shells, in front of the add-on's wrapper. `openclaw doctor --client-credentials` writes

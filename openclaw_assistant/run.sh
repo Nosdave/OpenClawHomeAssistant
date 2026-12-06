@@ -736,9 +736,12 @@ Free disk space or repair permissions, then restart the add-on."
 # gate). With OPENCLAW_UPDATE_IN_PROGRESS set, for example, doctor exits 0
 # having done nothing ("Doctor maintenance deferred").
 # ------------------------------------------------------------------------------
+# OPENCLAW_LAUNCHER_IPC: from OpenClaw 2026.12.3 it takes precedence over OPENCLAW_NO_RESPAWN in the
+# gateway's restart decision (process-respawn.ts, openclaw/openclaw#211114); only a release launcher sets it.
 unset INVOCATION_ID JOURNAL_STREAM SYSTEMD_EXEC_PID OPENCLAW_SYSTEMD_UNIT OPENCLAW_SERVICE_MARKER \
       OPENCLAW_SERVICE_KIND OPENCLAW_LAUNCHD_LABEL OPENCLAW_CONTAINER NODE_COMPILE_CACHE \
-      OPENCLAW_COMPATIBILITY_HOST_VERSION OPENCLAW_GATEWAY_HOST_LIFELINE OPENCLAW_DOCTOR_SQLITE_NOCOW_REPAIR
+      OPENCLAW_COMPATIBILITY_HOST_VERSION OPENCLAW_GATEWAY_HOST_LIFELINE OPENCLAW_DOCTOR_SQLITE_NOCOW_REPAIR \
+      OPENCLAW_LAUNCHER_IPC
 while IFS= read -r _v; do
   [ -n "$_v" ] && unset "$_v"
 done < <(compgen -e | grep '^OPENCLAW_UPDATE_' || true)
