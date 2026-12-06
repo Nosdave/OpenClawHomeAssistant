@@ -2376,16 +2376,15 @@ uses are unchanged, and no setting has to be changed before the update.
 uses and the keys it sets are unchanged, and the configuration schema only gains keys. No
 setting has to be changed before the update; three things are worth a decision afterwards
 (the model of agents without one, and the two features that are now on by default). Where
-a point says "read in source", it was not tried in a sandbox. "The rehearsals" are two
-sandbox runs of this update with synthetic data, made with 2026.12.2, the previous
-candidate of this version on the same release line: one from a state of `0.5.94-full8` and
-one from a state of `0.5.94-full7`, each with the migration gate, a second start, gateway
-starts with and without network, manual cron runs, and a search for new plaintext copies
-of secrets. Both ended with `[gate] done: MIGRATED 2026.12.2` after about nine minutes (two
-doctor passes of three to four minutes each, the second without a config change), and the
-second start needed no gate. The observations from the rehearsals below are from these
-runs with 2026.12.2.
-<!-- REHEARSAL-12.3 -->
+a point says "read in source", it was not tried in a sandbox. "The rehearsals" are sandbox
+runs of this update with synthetic data, each with the migration gate, a second start,
+gateway starts with and without network, manual cron runs, and a search for new plaintext
+copies of secrets: one with 2026.12.3 from a state of `0.5.94-full8`, and two with
+2026.12.2, the first candidate of this version, from states of `0.5.94-full8` and
+`0.5.94-full7`. All ended with `[gate] done: MIGRATED …` after eight and a half to nine
+minutes (two doctor passes of three to four minutes each, the second without a config
+change), and the second start needed no gate. Unless a point names 2026.12.2, the
+observations below were made with 2026.12.3.
 
 - **The databases change one-way again.** The gate's doctor passes migrate the state
   database from schema 40 to 41 and every agent database from 42 to 43. OpenClaw 2026.11.13
@@ -2417,14 +2416,13 @@ runs with 2026.12.2.
     to a launcher: the OpenClaw of the image runs, whatever a marker says.
   - The image carries `openclaw-install-owner.json` in the package, which names the add-on
     image as the owner of the installation. OpenClaw then treats the installation as
-    managed by its host: in the rehearsals with 2026.12.2 its updater reported
-    `host-managed` (`Managed by the OpenClaw Assistant add-on image. Update the add-on in
-    Home Assistant …`) and the gateway refused a client's `update.run` with the same
-    sentence. <!-- REHEARSAL-12.3 -->
+    managed by its host: in the rehearsals its updater reported `host-managed` (`Managed
+    by the OpenClaw Assistant add-on image. Update the add-on in Home Assistant …`) and the
+    gateway refused a client's `update.run` with the same sentence.
   - A marker file in the package (`.openclaw-launcher`, or `.git/openclaw-launcher`) counts
     as a changed runtime: the add-on holds at start and before every gateway restart, as
-    for a second `openclaw` (checked in the sandbox with 2026.12.2, with a marker file and
-    with a dangling link). <!-- REHEARSAL-12.3 --> Reinstall or rebuild the add-on to recover. The image build
+    for a second `openclaw` (checked in the sandbox with a marker file and with a dangling
+    link). Reinstall or rebuild the add-on to recover. The image build
     fails when the freshly installed package holds one.
   - `/config/.openclaw/git-install` can only come from a use of the state outside the
     add-on. The add-on does not run what it holds and says so at start (`WARN:
@@ -2446,18 +2444,19 @@ runs with 2026.12.2.
   - The running gateway contacts the npm registry after every start. Until now only the
     gate's doctor and the add-on's plugin step did, with the gateway stopped (SECURITY.md,
     section 5).
-  - In the rehearsals with 2026.12.2, the first gateway start after the update (with
-    network): about 50 seconds after the gateway was ready it logged `Plugin replacement
-    applied: brave, codex`, although both plugins already had the version 2026.12.2, rewrote their install
+  - In the rehearsals, the first gateway start after the update (with network): about
+    45 seconds after the gateway was ready it logged `Plugin replacement applied: brave,
+    codex`, although both plugins already had the bundled version, rewrote their install
     records, restarted the Telegram account once (`reason: plugin-reload`) and removed
     retained plugin generations and captures. Scheduled runs worked meanwhile, and
     `openclaw.json` was not changed.
-  - A later start with network only asked the registry and removed old captures, within
-    seconds: nothing was replaced and Telegram was not restarted.
+  - A later start with network (rehearsed with 2026.12.2) only asked the registry and
+    removed old captures, within seconds: nothing was replaced and Telegram was not
+    restarted.
   - A start without network: the child waited for one `npm view` after the other (about
-    three minutes in total, 270 to 450 MB of memory) and held OpenClaw's plugin lifecycle
-    lease that long, so other plugin commands wait. Nothing was replaced, and the gateway
-    worked meanwhile. <!-- REHEARSAL-12.3 -->
+    three and a half minutes in total, 270 to 450 MB of memory) and held OpenClaw's plugin
+    lifecycle lease that long, so other plugin commands wait. Nothing was replaced, and the
+    gateway worked meanwhile.
   - Expect one short Telegram reconnect about a minute after the first start of a new
     add-on version, and on a small host a few hundred MB of extra memory while the child
     runs.
@@ -2498,10 +2497,9 @@ runs with 2026.12.2.
   it and enable it again (`openclaw automations enable <id>`). The gate repeats both lines
   at the end of the run, the pause as a `WARN`. At each run OpenClaw now checks the owner:
   a job whose owner profile no longer exists is refused (`I did not run this automation.
-  The automation's human owner no longer exists. …`). In the rehearsals with 2026.12.2,
-  jobs that had been created with the `openclaw` command in a terminal (no human creator
-  recorded) were neither paused nor refused; three manual runs ended with `ok`.
-  <!-- REHEARSAL-12.3 -->
+  The automation's human owner no longer exists. …`). In the rehearsals, jobs that had
+  been created with the `openclaw` command in a terminal (no human creator recorded) were
+  neither paused nor refused; three manual runs ended with `ok`.
 - **Failing cron jobs are no longer switched off.** OpenClaw used to disable a recurring
   job after ten failed runs in a row. 2026.12 keeps it enabled with its schedule, backoff
   and last error (openclaw/openclaw#203106): a job that is refused at every run (for
@@ -2586,8 +2584,8 @@ runs with 2026.12.2.
   ([Doctor's config repair after the Codex plugin update](#doctors-config-repair-after-the-codex-plugin-update-openclaw-20261110-to-2026122)).
   With 2026.12.2 and the add-on's patch the first doctor pass could still log `… inference
   account was not migrated: Plugin acpx Doctor source must be prepared before loading` for
-  jobs on a stored login, as described above; the second pass recorded them.
-  <!-- REHEARSAL-12.3 -->
+  jobs on a stored login, as described above; the second pass recorded them. In the
+  rehearsal with 2026.12.3 neither doctor pass logged a "must be prepared" line.
 
 **Fixes compared with other versions.** Earlier versions of this text and of the
 changelog (`0.5.94-full7`, `0.5.94-full8`) said that 2026.11.11 and 2026.11.13 lack
@@ -2642,8 +2640,8 @@ to <version>.`); OpenClaw then writes `/config/.openclaw/.upgraded-<version>.jso
 applied plan without file contents. A plan it cannot read is skipped and the folder stays
 (2026.11.12 and 2026.11.13 refused to start on it), and OpenClaw 2026.12.3 never removes a
 folder without a plan: only the add-on does (below). This paragraph is read from OpenClaw's
-source (`src/state/state-upgrade*.ts`); in the rehearsals with 2026.12.2 no gateway start
-after a clean gate run saved such a copy or left a `.pre-*` file. <!-- REHEARSAL-12.3 -->
+source (`src/state/state-upgrade*.ts`); in the rehearsals no gateway start after a clean
+gate run saved such a copy or left a `.pre-*` file.
 
 **OpenClaw 2026.11.10 to 2026.11.13: copy and swap.** Before `openclaw gateway run` opens
 anything, these versions check whether
@@ -2895,9 +2893,9 @@ outro: exit 0) …`). Without such a line the pass holds with `doctor-crashed`.
 - Doctor of 2026.12.3 saves full copies of the agent databases it migrates instead of
   table-scoped ones (`Using full migration backups: Table-scoped migration backup is
   unsupported: session_pending_inputs uses shared sqlite_sequence metadata`, seen in the
-  rehearsals with 2026.12.2); the gate counts and deletes them like the others
+  rehearsals); the gate counts and deletes them like the others
   ([Automatic deletion](#automatic-deletion-gate_cleanup_hours)). Until then they take the
-  space of each migrated agent database once more. <!-- REHEARSAL-12.3 -->
+  space of each migrated agent database once more.
 
 #### Known limits with OpenClaw 2026.10.10 to 2026.12.3
 
@@ -3310,8 +3308,8 @@ repairs cron jobs (their scheduled tool policy, or a missing inference account),
 saves `state/openclaw.sqlite.pre-startup-migration-<uuid>.bak`, a full plaintext copy of
 the state database made outside a gate run: `oc-upgrade status` lists it with doctor's
 other SQLite copies, and the add-on does not delete it (delete it yourself once cron runs).
-After a clean gate run doctor has made these repairs already, and in the rehearsals with
-2026.12.2 no gateway start left such a copy. <!-- REHEARSAL-12.3 --> See
+After a clean gate run doctor has made these repairs already, and in the rehearsals no
+gateway start left such a copy. See
 [State upgrade at gateway start](#state-upgrade-at-gateway-start-openclaw-20261110-and-later).
 
 **Chat cold archives (OpenClaw 2026.11.11 and later)** in `/config/.openclaw/agents/<id>/sessions/cold/`
