@@ -1,7 +1,7 @@
-// Regression tests for the Telegram hotfix TG-20261023 on OpenClaw 2026.12.2 (oc-patches/2026.12.2:
-// telegram-voice-text-first, telegram-fetch-fresh-audio). Same harness as telegram_hotfix_2026.12.2.test.mjs with
-// the chunk names of 2026.12.2: sendMediaBatch and the fetch module are byte-identical to 2026.11.13 (their
-// minified locals too), so every case below is the 2026.11.13 one. What differs from 2026.11.4:
+// Regression tests for the Telegram hotfix TG-20261023 on OpenClaw 2026.12.3 (oc-patches/2026.12.3:
+// telegram-voice-text-first, telegram-fetch-fresh-audio). Same harness as the 2026.12.2 one (never shipped) with
+// the chunk names of 2026.12.3: send-message.ts and fetch.ts are unchanged from 2026.12.2, and sendMediaBatch and the
+// fetch module are byte-identical to 2026.11.13 (their minified locals too), so every case below is the 2026.11.13 one. What differs from 2026.11.4:
 //  - the former parts telegram-delivery-live-custody and telegram-notice-live-guard are gone: OpenClaw fixes the
 //    "couldn't confirm" notice for a reply that is still being sent itself (openclaw/openclaw#154417, commit
 //    f6f7252001c1: the custody is released only after the canonical settlement, and pending-delivery-notice.ts checks
@@ -23,10 +23,10 @@
 //  - sendMediaBatch reads pendingMessageEffectParams (Telegram message effects, c1be284382d / #191646: an effect
 //    goes on the first message Telegram accepts); the harness provides it and checks that with text-first the effect
 //    and the inline keyboard go with the text, not with the voice.
-// Run in a container of the image built with OPENCLAW_VERSION=2026.12.2:
-//   node --test tests/oc_patches/telegram_hotfix_2026.12.2.test.mjs
+// Run in a container of the image built with OPENCLAW_VERSION=2026.12.3:
+//   node --test tests/oc_patches/telegram_hotfix_2026.12.3.test.mjs
 // or against an unpacked package patched by oc_dist_patch.py whose runtime dependencies resolve:
-//   OC_DIST=<copy>/dist OC_STOCK_DIST=<package>/dist node --test tests/oc_patches/telegram_hotfix_2026.12.2.test.mjs
+//   OC_DIST=<copy>/dist OC_STOCK_DIST=<package>/dist node --test tests/oc_patches/telegram_hotfix_2026.12.3.test.mjs
 import fs from 'node:fs';
 import vm from 'node:vm';
 import assert from 'node:assert/strict';
@@ -35,10 +35,10 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 
-const OPENCLAW_VERSION = '2026.12.2';
-// Patched chunks (tests/test_dist_patch.py checks these names against oc-patches/2026.12.2/manifest.json).
-const SEND = 'send-CodZBRsN.mjs';
-const FETCH = 'fetch-BK22Gv7G.mjs';
+const OPENCLAW_VERSION = '2026.12.3';
+// Patched chunks (tests/test_dist_patch.py checks these names against oc-patches/2026.12.3/manifest.json).
+const SEND = 'send-DrMixOZi.mjs';
+const FETCH = 'fetch-BAP6FbVH.mjs';
 // Minified outer locals the sliced code reads (send: sendMessageTelegram; fetch: resolveTelegramTransport).
 const LOCALS = {
   send: { text: 't', opts: 'n', mediaUrls: 'h', finalMediaBatch: 'm', replyMarkup: '_', singleUseReplyTo: 'v',

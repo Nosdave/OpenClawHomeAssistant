@@ -443,15 +443,21 @@ class PluginSourceUnpreparedTests(unittest.TestCase):
 
 
 class DistPatchShippedTests(unittest.TestCase):
-    def test_the_image_patch_set_carries_the_doctor_fix(self):
-        # the bundled version (Dockerfile ARG OPENCLAW_VERSION): the 2026.12 line, whose automatic-config-repair.ts is
-        # the one of 2026.11.10 to 2026.11.13
-        image = "2026.12.2"
+    def test_the_image_needs_no_doctor_patch_any_more(self):
+        # the bundled version (Dockerfile ARG OPENCLAW_VERSION) is 2026.12.3, which restores the references inside
+        # withPluginContracts itself (openclaw/openclaw#211459, 709753704e0): its patch set has no doctor patch
+        image = "2026.12.3"
         self.assertIn(f"\nARG OPENCLAW_VERSION={image}\n", (ADDON / "Dockerfile").read_text())
+        man = json.loads((ADDON / "oc-patches" / image / "manifest.json").read_text())
+        self.assertNotIn("doctor-restore-env-refs-deferral", {e["name"] for e in man["patches"]})
+
+    def test_the_rollback_patch_set_carries_the_doctor_fix(self):
+        # 2026.11.13 (0.5.94-full8, the version 0.5.99-full1 updates from) still needs it
+        image = "2026.11.13"
         man = json.loads((ADDON / "oc-patches" / image / "manifest.json").read_text())
         names = {e["name"]: e for e in man["patches"]}
         e = names["doctor-restore-env-refs-deferral"]
-        self.assertEqual(e["file"], "dist/automatic-config-repair-C1L1_NVD.mjs")
+        self.assertTrue(e["file"].startswith("dist/automatic-config-repair-"), e["file"])
         self.assertEqual(e["region"], "//!src/commands/doctor/shared/automatic-config-repair.ts")
         diff = (ADDON / "oc-patches" / image / e["diff"]).read_text()
         self.assertIn("+function canPlanAutomaticConfigRepair(", diff)

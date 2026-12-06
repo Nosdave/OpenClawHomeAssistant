@@ -326,7 +326,7 @@ class RuntimeCapsTests(TmpCase):
                  ("2026.11.8", self.AT_1115), ("2026.11.9", self.AT_1115), ("2026.11.10-beta.1", self.AT_11110),
                  ("2026.11.10", self.AT_11110), ("2026.11.11", self.AT_11110), ("2026.11.12", self.AT_11110),
                  ("2026.11.13", self.AT_11113), ("2026.12.1-beta.1", self.AT_1201),
-                 ("2026.12.1", self.AT_1201), ("2026.12.2", self.AT_1201)]
+                 ("2026.12.1", self.AT_1201), ("2026.12.2", self.AT_1201), ("2026.12.3", self.AT_1201)]
         for version, want in table:
             with self.subTest(version=version):
                 self.assertEqual(C.runtime_caps(version), want)

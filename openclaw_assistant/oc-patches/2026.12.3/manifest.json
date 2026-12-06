@@ -1,0 +1,41 @@
+{
+  "openclaw_version": "2026.12.3",
+  "patches": [
+    {
+      "name": "memory-search-half-life",
+      "file": "dist/memory-search-CWu0dLu_.mjs",
+      "region": "//!src/agents/memory-search.ts",
+      "stock_sha256": "e3544b32dd378c049e6d5a4ec024eaf0469dda5aa79d84b002a74cfa3a121aca",
+      "patched_sha256": "f31e469296d466767ff7193627313feb7beec9699ac47c1a96feafb057e905a4",
+      "diff": "memory-search-half-life.patch",
+      "note": "Memory search temporal-decay half-life 365 days instead of the hard-coded 30 (see DOCS.md, \"Memory search recency\"; 2026.12.3 still hard-codes 30 days at src/agents/memory-search.ts:169 and the doctor still strips memory.search.query.hybrid.temporalDecay.halfLifeDays as a retired tuning key). minScore is checked before the decay (manager-search-retrieval.ts finalizeKeywordOnlyResults), so the half-life only sets the ranking (and with it which eligible hits fit into the returned maxResults, default 6). src/agents/memory-search.ts is unchanged from 2026.12.2 and the module line (line 3, the file's last line, no final newline) is byte-identical; only the chunk name changed. Same edit as the 2026.11.4 to 2026.12.2 sets."
+    },
+    {
+      "name": "telegram-voice-text-first",
+      "file": "dist/send-DrMixOZi.mjs",
+      "region": "//!extensions/telegram/src/send-message.ts",
+      "stock_sha256": "a0704ee6892f12822945c7138a09d27c18ae0efb8758486d13404b8ed61dcb1b",
+      "patched_sha256": "464c1c3a35fdb90fe7730bfa6db9bde5342388702c86d89023f0578ef703d5c7",
+      "diff": "telegram-voice-text-first.patch",
+      "note": "Telegram hotfix TG-20261023 (1/2): a single voice reply whose text exceeds the caption limit sends and confirms the text first, then the audio without caption; a network failure or voice-privacy rejection of the audio keeps the text and is not retried. extensions/telegram/src/send-message.ts is unchanged from 2026.12.2: line 38 (sendMessageTelegram and sendMediaBatch, same minified locals) is byte-identical, and line 1 differs only in the chunk names of its imports; hunk 1 adds findTelegramRequestAuthorityError (still export o of the fetch chunk) to the fetch import. Same logic as the 2026.11.4 to 2026.12.2 sets."
+    },
+    {
+      "name": "telegram-fetch-fresh-audio",
+      "file": "dist/fetch-BAP6FbVH.mjs",
+      "region": "//!extensions/telegram/src/fetch.ts",
+      "stock_sha256": "5ef412da0b30f196537ea75ad77c5e4c3d902b36880b746f7d83b8812cf68ca1",
+      "patched_sha256": "ba4b85c764496c4a87c0cc40530e4c986e6be36a2aa1ebaabb1674267ed21e95",
+      "diff": "telegram-fetch-fresh-audio.patch",
+      "note": "Telegram hotfix TG-20261023 (2/2): sendVoice/sendAudio use a fresh connection like sendMessage, with the same rule that a request Telegram may have received is not replayed (isSafeToRetrySendError). extensions/telegram/src/fetch.ts is unchanged from 2026.12.2 and the module line (line 15, the file's last line, no final newline) is byte-identical; only the chunk name changed."
+    },
+    {
+      "name": "telegram-reply-self-audio",
+      "file": "dist/bot-message-Bx7B5lu9.mjs",
+      "region": "//!extensions/telegram/src/bot-message-context.session.ts",
+      "stock_sha256": "c9b06cff6ec4d4c084fd5bdf2ee909f2fea98372137da7919a295b6e2fe727ed",
+      "patched_sha256": "4db4a968f9f7533fdae8b2850f3dad1a21d62bb40581c14e1113f399a56d4ab3",
+      "diff": "telegram-reply-self-audio.patch",
+      "note": "Telegram hotfix TG-20261112: voice and audio of a replied-to message the bot itself sent are no longer merged into the user's turn media; they stay in the reply chain under the bot's name. extensions/telegram/src/bot-message-context.session.ts is unchanged from 2026.12.2 and line 23 of the session module is byte-identical (the same minified locals as in 2026.12.2: primaryCtx n, visibleReplyTarget K, visibleReplyChain q, replyMedia a); only the chunk name changed."
+    }
+  ]
+}

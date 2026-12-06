@@ -532,17 +532,18 @@ class Docs1111Tests(unittest.TestCase):
 
     def test_pins_and_texts_name_the_bundled_version(self):
         version = self.dockerfile_arg("OPENCLAW_VERSION")
-        self.assertEqual(version, "2026.12.2")
-        # after openclaw@2026.12.2 (npm, 2026-12-03T20:11:23.078Z), the last package the image resolves with this cutoff
-        # (its newest exact dependency @openclaw/ai@2026.12.2: 19:47:45Z; the lockstep plugins: 16:06-16:10Z), and
+        self.assertEqual(version, "2026.12.3")
+        # after openclaw@2026.12.3 (npm, 2026-12-05T02:24:11.991Z), the last package the image resolves with this cutoff
+        # (its newest exact dependency @openclaw/ai@2026.12.3: 02:03:05Z; the lockstep plugins: 01:47-01:52Z), and
         # close to it, so later releases of the tree's packages are not resolved
-        self.assertGreater(self.dockerfile_arg("NPM_BEFORE"), "2026-12-03T20:11:23.078Z")
-        self.assertLess(self.dockerfile_arg("NPM_BEFORE"), "2026-12-03T20:40:00Z")
+        self.assertGreater(self.dockerfile_arg("NPM_BEFORE"), "2026-12-05T02:24:11.991Z")
+        self.assertLess(self.dockerfile_arg("NPM_BEFORE"), "2026-12-05T02:50:00Z")
         # the NPM_BEFORE comment names the publish time of the pinned version, not an older pin's
         docker = (ADDON / "Dockerfile").read_text()
-        self.assertIn(f"(openclaw@{version},\n#                         2026-12-03T20:11:23.078Z", docker)
+        self.assertIn(f"(openclaw@{version},\n#                         2026-12-05T02:24:11.991Z", docker)
         for older in ("2026-11-10T18:00:00Z", "2026-11-24T10:14:12.508Z", "2026-11-24T10:15:00Z",
-                      "2026-11-25T05:07:34.288Z", "2026-11-25T05:08:00Z"):
+                      "2026-11-25T05:07:34.288Z", "2026-11-25T05:08:00Z", "2026-12-03T20:11:23.078Z",
+                      "2026-12-03T20:12:00Z"):
             self.assertNotIn(older, docker)
         docs = (self.REPO / "DOCS.md").read_text(encoding="utf-8")
         self.assertIn(f"This fork now ships **OpenClaw `{version}`**", docs)
