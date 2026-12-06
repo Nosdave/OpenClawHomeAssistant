@@ -7,7 +7,7 @@
 // reply chains (no bot token, no network, no gateway). No runtime dependencies; Node 22 or 24.
 // In a container of the image (the version is read from the package):
 //   node --test tests/oc_patches/telegram_reply_self_audio.test.mjs
-// or against an unpacked package (2026.10.4, 2026.11.4, 2026.11.11 or 2026.11.13) patched by oc_dist_patch.py:
+// or against an unpacked package (2026.10.4, 2026.11.4, 2026.11.11, 2026.11.13 or 2026.12.3) patched by oc_dist_patch.py:
 //   OC_DIST=<copy>/dist node --test tests/oc_patches/telegram_reply_self_audio.test.mjs
 // Negative control: OC_DIST=<stock package>/dist makes the bot-audio cases fail (stock merges the bot's audio).
 import fs from 'node:fs';
@@ -23,6 +23,7 @@ const CHUNKS = {
   '2026.11.4': 'bot-message-CA5l5gzv.mjs',
   '2026.11.11': 'bot-message-BqhOsRzi.mjs',
   '2026.11.13': 'bot-message-CGdHkrBN.mjs',
+  '2026.12.3': 'bot-message-Bx7B5lu9.mjs',
 };
 // Where the sliced code is and what its names are. From 2026.11.10 the dist is minified: the locals of
 // buildTelegramInboundContextPayload are single letters, and the media-kind set lives in another chunk (the
@@ -53,6 +54,15 @@ const LAYOUT = {
     statements: ['const $=Y[0];', 'const Ae='],
     names: { primaryCtx: 'n', visibleReplyChain: 'Y', visibleReplyTarget: 'q', replyMedia: 'a', allMedia: 'i',
       audioTranscribedMediaIndex: 'ee', replyMediaFacts: 'De', replyBody: 'ke' },
+  },
+  // 2026.12.3 (as the never shipped 2026.12.2): bot-message-context.session.ts is unchanged; the bundler renamed the
+  // chain, the target and the transcribed-media index (against 2026.11.13) because the rest of the chunk changed.
+  '2026.12.3': {
+    helpers: [['send-outbound-BJNStKSX.mjs', 'const TELEGRAM_MEDIA_KINDS=', 'function parseStickerMetadata('],
+      [null, 'function resolveReplyChainMediaType(', 'async function buildTelegramInboundContextPayload(']],
+    statements: ['const $=q[0];', 'const Ae='],
+    names: { primaryCtx: 'n', visibleReplyChain: 'q', visibleReplyTarget: 'K', replyMedia: 'a', allMedia: 'i',
+      audioTranscribedMediaIndex: 'te', replyMediaFacts: 'De', replyBody: 'ke' },
   },
 };
 

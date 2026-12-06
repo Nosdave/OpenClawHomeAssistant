@@ -620,8 +620,9 @@ class DocsWordingTests(unittest.TestCase):
         docs = self.text("DOCS.md")
         self.assertIn("`sqlite-fk-violation`, `orphan-agent-db` and `agent-db-held` apply with every OpenClaw\n"
                       "version", docs)
-        # the heading of the bundled release line (2026.11.3 in 0.5.94-full5, 2026.11.4 in 0.5.94-full6)
-        head = re.search(r"\*\*OpenClaw 2026\.11\.\d+ \(this add-on version, `0\.5\.94-full\d+`\)\.\*\*", docs)
+        # the heading of the bundled release line (2026.11.3 in 0.5.94-full5, 2026.11.4 in 0.5.94-full6, 2026.12.2 in
+        # 0.5.99-full1)
+        head = re.search(r"\*\*OpenClaw 2026\.\d+\.\d+ \(this add-on version, `0\.5\.\d+-full\d+`\)\.\*\*", docs)
         self.assertIsNotNone(head)
         nxt = docs[head.end():].split("With OpenClaw 2026.10.4", 1)[0]
         self.assertNotIn("agent databases outside the configured agents", nxt)

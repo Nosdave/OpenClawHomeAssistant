@@ -238,6 +238,47 @@ allow_unsafe database restore-session-dependencies --input /tmp/in --sha256 abc
 EXTRA_ENV=(OC_ADDON_UNSAFE=0)
 deny "$DB_MSG" database migration-capture create --output /tmp/cap
 EXTRA_ENV=()
+
+# --- OpenClaw 2026.12 ----------------------------------------------------------
+# `setup --terminal-path <launcher>` puts another openclaw launcher on the PATH
+# of new shells, in front of the wrapper: refused. Every other setup passes.
+SETUP_MSG="openclaw setup --terminal-path is disabled in this Home Assistant add-on."
+deny "$SETUP_MSG" setup --terminal-path /config/.openclaw/bin/openclaw
+deny "$SETUP_MSG" setup --terminal-path=/config/.openclaw/bin/openclaw
+deny "$SETUP_MSG" --dev setup --wizard --terminal-path /x
+deny "$SETUP_MSG" --profile p setup --terminal-path /x
+allow setup
+allow setup --wizard
+allow setup -m status
+allow onboard --terminal-path /x
+EXTRA_ENV=(OC_ADDON_UNSAFE=1)
+allow_unsafe setup --terminal-path /x
+EXTRA_ENV=()
+# `doctor --client-credentials [source]` writes credentials: a writing doctor,
+# also beside --json or --lint.
+deny "$DOCTOR_MSG" doctor --client-credentials
+deny "$DOCTOR_MSG" doctor --client-credentials macos-identity --json
+deny "$DOCTOR_MSG" doctor --lint --client-credentials=macos-identity
+# The package entry must not hand over to a release launcher an update left
+# beside it (release-launcher-forward.mjs): whatever the wrapper execs gets
+# OPENCLAW_RELEASE_LAUNCHER_FORWARDED=1, also when the caller's environment
+# says otherwise and in the OC_ADDON_UNSAFE path.
+cat > "$T/fakebin/node-env" <<'EOF'
+#!/bin/sh
+printf 'FORWARDED=%s\n' "${OPENCLAW_RELEASE_LAUNCHER_FORWARDED:-unset}"
+EOF
+chmod +x "$T/fakebin/node-env"
+printf '%s\n' "$T/fakebin/node-env" > "$T/oc-addon/openclaw-node"
+invoke status
+check "launcher variable not set for the exec'd OpenClaw: out='$OUT'" [ "$OUT" = "FORWARDED=1" ]
+EXTRA_ENV=(OPENCLAW_RELEASE_LAUNCHER_FORWARDED=0)
+invoke gateway run
+check "launcher variable taken from the caller: out='$OUT'" [ "$OUT" = "FORWARDED=1" ]
+EXTRA_ENV=(OC_ADDON_UNSAFE=1)
+invoke doctor --fix
+check "launcher variable not set in the unsafe path: out='$OUT'" [ "$OUT" = "FORWARDED=1" ]
+EXTRA_ENV=()
+printf '%s\n' "$T/fakebin/node" > "$T/oc-addon/openclaw-node"
 # The writing-doctor refusal names what `oc-upgrade retry --doctor` does first: the
 # Home Assistant backup check (the gate writes no archive of its own any more).
 invoke doctor --fix

@@ -301,6 +301,11 @@ class RuntimeCapsTests(TmpCase):
     # 2026.11.13 (0.5.94-full8 bundles it; 2026.11.11 and 2026.11.12 add nothing here): doctor and the start warning
     # also cover saved system-event cron jobs
     AT_11113 = dict(AT_11110, cron_system_event_accounts=True)
+    # the 2026.12 release line: in-place state migration at a gateway start, release launcher, plugin maintenance
+    # after readiness, kept gateway command line, no implicit model, cron owners, keep-warm and Templates on
+    AT_1201 = dict(AT_11113, startup_inplace_upgrade=True, release_launcher=True, gateway_plugin_maintenance=True,
+                   gateway_keeps_argv=True, no_implicit_model=True, cron_owner_profiles=True,
+                   keep_warm_and_templates_on=True)
 
     def setUp(self):
         super().setUp()
@@ -320,7 +325,8 @@ class RuntimeCapsTests(TmpCase):
                  ("2026.11.4", self.AT_1114), ("2026.11.5-beta.1", self.AT_1115), ("2026.11.5-beta.3", self.AT_1115),
                  ("2026.11.8", self.AT_1115), ("2026.11.9", self.AT_1115), ("2026.11.10-beta.1", self.AT_11110),
                  ("2026.11.10", self.AT_11110), ("2026.11.11", self.AT_11110), ("2026.11.12", self.AT_11110),
-                 ("2026.11.13", self.AT_11113), ("2026.12.1", self.AT_11113)]
+                 ("2026.11.13", self.AT_11113), ("2026.12.1-beta.1", self.AT_1201),
+                 ("2026.12.1", self.AT_1201), ("2026.12.2", self.AT_1201), ("2026.12.3", self.AT_1201)]
         for version, want in table:
             with self.subTest(version=version):
                 self.assertEqual(C.runtime_caps(version), want)
