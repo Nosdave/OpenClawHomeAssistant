@@ -898,7 +898,9 @@ def openclaw_env():
         "OPENCLAW_SUPERVISOR_MODE": "external",
         "OPENCLAW_SERVICE_REPAIR_POLICY": "external",
         # 2026.12 (runtime_caps release_launcher): the package entry never hands over to a release launcher named
-        # by <package root>/.openclaw-launcher; the image's own tree runs (release-launcher-forward.mjs)
+        # by <package root>/.openclaw-launcher; the image's own tree runs (release-launcher-forward.mjs). From
+        # 2026.12.4 OpenClaw drops the variable once its CLI runs (run-main.ts runCli), so it reaches only the entry
+        # this process starts, not that entry's own children; run.sh's marker check covers those.
         "OPENCLAW_RELEASE_LAUNCHER_FORWARDED": "1",
         "NO_COLOR": "1",
         "FORCE_COLOR": "0",

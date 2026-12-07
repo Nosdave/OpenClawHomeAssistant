@@ -34,7 +34,9 @@ set -u
 
 # OpenClaw 2026.12+: the package entry hands over to a release launcher when an
 # update left <package root>/.openclaw-launcher (release-launcher-forward.mjs).
-# With this variable it never does: the image's pinned, patched tree runs.
+# With this variable the entry this wrapper starts never does: the image's
+# pinned, patched tree runs (from 2026.12.4 OpenClaw drops it again for the
+# processes that command starts; run.sh's marker check covers those).
 export OPENCLAW_RELEASE_LAUNCHER_FORWARDED=1
 
 # The directory this wrapper was installed into (the image installs it as

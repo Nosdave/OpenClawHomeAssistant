@@ -774,8 +774,13 @@ runtime_at_least() {
 export OPENCLAW_NO_AUTO_UPDATE=1
 # OpenClaw 2026.12+: its package entry hands over to a release launcher when an
 # update left <package root>/.openclaw-launcher (release-launcher-forward.mjs).
-# With this variable it never does, whoever starts it with this environment:
-# the image's pinned, patched tree runs. (The wrapper and the gate set it too.)
+# With this variable the entry this script starts never does: the image's
+# pinned, patched tree runs. (The wrapper and the gate set it too.) From 2026.12.4
+# OpenClaw removes the variable once its CLI runs (run-main.ts runCli, so that
+# what it starts follows a launcher again): the gateway's own children (its
+# plugin maintenance, cron scripts, agent exec) do not inherit it. For them the
+# guard is the start-time check below (runtime_integrity_problem: a marker in the
+# package holds the add-on), repeated before every gateway restart.
 export OPENCLAW_RELEASE_LAUNCHER_FORWARDED=1
 if runtime_at_least 2026.8.0; then
   # run.sh supervises the gateway: restarts stay in-process (the gateway PID

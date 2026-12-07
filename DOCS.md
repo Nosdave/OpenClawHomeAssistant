@@ -2154,7 +2154,35 @@ there is still no gateway path patch. Details are in
 
 **What 2026.12.4 changes.**
 
-<!-- CHANGES-12.4 -->
+The commands the add-on uses, the doctor lines the gate reads, the configuration keys and
+their defaults are unchanged, and nothing new is on by default. Read in source and in
+OpenClaw's changelog (204 commits after 2026.12.3):
+
+- **The launcher variable reaches one process less.** From 2026.12.4 OpenClaw removes
+  `OPENCLAW_RELEASE_LAUNCHER_FORWARDED` once its command line runs, so that what it starts
+  follows an updater's release again (openclaw/openclaw, 20d8f381f25). The gateway and every
+  command the add-on or its wrapper starts still run the image's tree; the gateway's own
+  children (its plugin maintenance, cron scripts, agent commands) no longer carry the
+  variable. They stay on the image's tree because the add-on holds when the package holds
+  a launcher marker, at start and before every gateway restart
+  ([`openclaw update` is disabled](#openclaw-update-is-disabled)).
+- **Agent commands run in bash.** When `SHELL` is not set, OpenClaw now prefers bash over sh
+  for an agent's shell commands (4884a289266). The add-on sets no `SHELL`, so commands an
+  agent runs use bash instead of dash.
+- **The gateway stops cleanly on SIGHUP** instead of ending at once (88b82176789). The
+  add-on sends SIGHUP only to nginx.
+- **Security fixes:** exec approvals now match bash long options before `-c` and limit
+  process access to the session's sandbox; restarted work keeps the requester's access, and
+  automations scheduled from a read-only conversation stay read-only; phone notifications no
+  longer run with the owner's tool authority; the model policy also covers Talk,
+  transcription and media generation; reply attachments stay inside their workspace;
+  `npm:`, `git:` and `clawhub:` plugin sources are no longer overridden by a local path of
+  the same name; tar 8.0.5 for archives.
+- **Cron and automations:** fixes only (rate-limited recurring jobs return to their schedule,
+  a one-shot watcher no longer runs twice after an edit, queued notices survive edits).
+- **Unchanged:** the OAuth refresh rules (a refresh that cannot reach the provider still
+  leaves the login signed out), the vLLM discovery message and the "Conversation context
+  lookup is ambiguous" warning ([Known limits](#known-limits-with-openclaw-20261010-to-2026123)).
 
 **Rehearsal.**
 
@@ -2994,6 +3022,20 @@ lines are in [OpenClaw 2026.12.3](#openclaw-2026123-0599-full1)), and `0.5.99-fu
 OpenClaw 2026.10.4 were not affected. The points below were written for 2026.12.3 and
 earlier; they were not checked again one by one with 2026.12.4. The add-on cannot change them.
 
+- **"Failed to discover vLLM models: TypeError: fetch failed" (2026.12 line).** OpenClaw's
+  bundled vLLM plugin is on by default and looks for models of the provider id `vllm`
+  whenever a key for that id exists: the environment variable `VLLM_API_KEY`, or a stored
+  login for `vllm` (for example `vllm:default` from the setup choice "vLLM"). Without a
+  `models.providers.vllm` entry it asks `http://127.0.0.1:8000/v1` and logs this line when
+  nothing answers there. Providers with other ids (for example `vllm-fast`) do not stop it.
+  It is harmless. To stop it, remove `VLLM_API_KEY` from the add-on's environment, delete
+  the `vllm:*` login, or, if no provider uses the id `vllm`, run
+  `openclaw plugins disable vllm`. Unchanged in 2026.12.4 (read in source).
+- **"Conversation context lookup is ambiguous: multiple current destinations match"
+  (2026.12 line).** After OpenClaw confirms a sent reply it also records it in the
+  destination conversation's history; when two current conversations match the same chat,
+  for example the old and the new session right after a daily session reset, it skips that
+  record and logs this warning. The reply itself is delivered. Unchanged in 2026.12.4.
 - **Control UI browsers.** The Control UI of OpenClaw 2026.10.10 to 2026.12.3 needs Safari 26.2 or
   later (macOS, iOS or iPadOS 26.2+), or a Chrome or Firefox released within the last six
   months (Chrome 147+, Firefox 150+ as of October 2026). Web views inside apps need the
