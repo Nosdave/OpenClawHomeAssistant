@@ -444,15 +444,15 @@ class PluginSourceUnpreparedTests(unittest.TestCase):
 
 class DistPatchShippedTests(unittest.TestCase):
     def test_the_image_needs_no_doctor_patch_any_more(self):
-        # the bundled version (Dockerfile ARG OPENCLAW_VERSION) is 2026.12.3, which restores the references inside
+        # the bundled version (Dockerfile ARG OPENCLAW_VERSION); from 2026.12.3 OpenClaw restores the references inside
         # withPluginContracts itself (openclaw/openclaw#211459, 709753704e0): its patch set has no doctor patch
-        image = "2026.12.3"
+        image = "2026.12.4"
         self.assertIn(f"\nARG OPENCLAW_VERSION={image}\n", (ADDON / "Dockerfile").read_text())
         man = json.loads((ADDON / "oc-patches" / image / "manifest.json").read_text())
         self.assertNotIn("doctor-restore-env-refs-deferral", {e["name"] for e in man["patches"]})
 
     def test_the_rollback_patch_set_carries_the_doctor_fix(self):
-        # 2026.11.13 (0.5.94-full8, the version 0.5.99-full1 updates from) still needs it
+        # 2026.11.13 (0.5.94-full8) still needs it
         image = "2026.11.13"
         man = json.loads((ADDON / "oc-patches" / image / "manifest.json").read_text())
         names = {e["name"]: e for e in man["patches"]}

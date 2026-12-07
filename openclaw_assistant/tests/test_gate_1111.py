@@ -532,15 +532,15 @@ class Docs1111Tests(unittest.TestCase):
 
     def test_pins_and_texts_name_the_bundled_version(self):
         version = self.dockerfile_arg("OPENCLAW_VERSION")
-        self.assertEqual(version, "2026.12.3")
-        # after openclaw@2026.12.3 (npm, 2026-12-05T02:24:11.991Z), the last package the image resolves with this cutoff
-        # (its newest exact dependency @openclaw/ai@2026.12.3: 02:03:05Z; the lockstep plugins: 01:47-01:52Z), and
-        # close to it, so later releases of the tree's packages are not resolved
-        self.assertGreater(self.dockerfile_arg("NPM_BEFORE"), "2026-12-05T02:24:11.991Z")
-        self.assertLess(self.dockerfile_arg("NPM_BEFORE"), "2026-12-05T02:50:00Z")
+        self.assertEqual(version, "2026.12.4")
+        # after openclaw@2026.12.4 (npm, 2026-12-07T00:16:34.909Z), the last package the image resolves with this cutoff
+        # (its newest exact dependency @openclaw/ai@2026.12.4: 2026-12-06T23:52:33Z; the lockstep plugins: 23:32-23:37Z),
+        # and close to it, so later releases of the tree's packages are not resolved
+        self.assertGreater(self.dockerfile_arg("NPM_BEFORE"), "2026-12-07T00:16:34.909Z")
+        self.assertLess(self.dockerfile_arg("NPM_BEFORE"), "2026-12-07T00:45:00Z")
         # the NPM_BEFORE comment names the publish time of the pinned version, not an older pin's
         docker = (ADDON / "Dockerfile").read_text()
-        self.assertIn(f"(openclaw@{version},\n#                         2026-12-05T02:24:11.991Z", docker)
+        self.assertIn(f"(openclaw@{version},\n#                         2026-12-07T00:16:34.909Z", docker)
         for older in ("2026-11-10T18:00:00Z", "2026-11-24T10:14:12.508Z", "2026-11-24T10:15:00Z",
                       "2026-11-25T05:07:34.288Z", "2026-11-25T05:08:00Z", "2026-12-03T20:11:23.078Z",
                       "2026-12-03T20:12:00Z"):
