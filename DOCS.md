@@ -2186,7 +2186,16 @@ OpenClaw's changelog (204 commits after 2026.12.3):
 
 **Rehearsal.**
 
-<!-- REHEARSAL-12.4 -->
+Sandbox run of the update from a state of `0.5.99-full1` with synthetic data: the gate ended
+with `[gate] done: MIGRATED 2026.12.4` after 11 minutes (doctor passes of 4m55s and 3m54s,
+the second without a config change, no new SQLite copy by doctor because the schemas stay),
+and the second start needed no gate. The gateway was ready after 44 to 49 seconds, three
+manual cron runs ended with `ok`, `oc-health` found the gateway, and OpenClaw's updater
+answered `host-managed`. At the first start (with network) the plugin maintenance replaced
+the Brave plugin and restarted the Telegram account once; a start without network waited
+about three minutes for the registry and replaced nothing. No gateway start left a new
+plaintext copy; the new files with secrets were the gate run's own copies and doctor's
+captures, which the add-on deletes after `gate_cleanup_hours`.
 
 **Runbook from `0.5.99-full1` (OpenClaw 2026.12.3) to `0.5.99-full2` (OpenClaw
 2026.12.4).** The gate runs its short form (mode `bump`); no database changes one-way.
