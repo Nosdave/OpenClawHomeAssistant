@@ -2190,7 +2190,17 @@ changelog (58 pull requests after 2026.12.4):
 
 **Rehearsal.**
 
-REHEARSAL-RESULTS-PENDING
+Sandbox run of the update from a state of `0.5.99-full2` with synthetic data: the gate ended
+with `[gate] done: MIGRATED 2026.12.5` after 12 minutes (doctor passes of 5m30s and 3m59s,
+the second without a config change, no new SQLite copy by doctor because the schemas stay),
+and the second start needed no gate. The gateway was ready after 42 to 52 seconds, three
+manual cron runs ended with `ok`, `oc-health` found the gateway and reported `2026.12.5`,
+and OpenClaw's updater answered `host-managed` (a gateway `update.run` call was refused with
+the add-on's hint). At the first start (with network) the plugin maintenance moved the Brave
+plugin to `2026.12.5` with a hot reload, and Telegram reconnected once; a start without
+network replaced nothing. No gateway start left a new plaintext copy; the new files with
+secrets were the gate run's own copies and doctor's captures, which the gate deletes 48 hours
+after the run.
 
 **Runbook from `0.5.99-full2` (OpenClaw 2026.12.4) to `0.5.99-full3` (OpenClaw
 2026.12.5).** The gate runs its short form (mode `bump`); no database changes one-way.
@@ -3961,7 +3971,10 @@ pins). 2026.12.1 and 2026.12.2 were skipped. The repository keeps seven patch se
   (`dist/plugin-node-capability-C3FKPhfC.mjs`) is unchanged, so there is still no gateway
   path patch; `tests/oc_patches/gateway_capability_path_2026.12.5.test.mjs` checks the stock
   function, and `tests/oc_patches/telegram_hotfix_2026.12.5.test.mjs` holds the hotfix tests
-  (`telegram_reply_self_audio.test.mjs` maps 2026.12.5 too). REHEARSAL-RESULTS-PENDING
+  (`telegram_reply_self_audio.test.mjs` maps 2026.12.5 too). `oc_dist_patch.py` applies all four
+  patches to a fresh `openclaw@2026.12.5` install (patched sha256 checked); the harnesses pass
+  31 of 31 on the patched dist, and the unpatched dist fails the hotfix cases (4 of 7 in
+  `telegram_reply_self_audio.test.mjs`, the negative controls of the TG-20261023 harness).
 - `oc-patches/2026.12.4/`, the OpenClaw of `0.5.99-full2`, the version users update from
   and a rollback returns to; kept for rollback and emergency builds (`--build-arg
   OPENCLAW_VERSION=2026.12.4 --build-arg NPM_BEFORE=2026-12-07T00:17:00Z`; `openclaw@2026.12.4`
