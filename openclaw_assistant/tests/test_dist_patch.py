@@ -556,7 +556,7 @@ class MainTests(DistPatchCase):
 # OpenClaw fixed it, is a deliberate edit here (with the reason in CHANGELOG.md).
 _HOTFIX_2026_10 = {"memory-search-half-life", "telegram-voice-text-first", "telegram-delivery-live-custody",
                    "telegram-notice-live-guard", "telegram-fetch-fresh-audio",
-                   "telegram-reply-self-audio"}  # TG-20261112, not fixed upstream through 2026.12.4
+                   "telegram-reply-self-audio"}  # TG-20261112, not fixed upstream through 2026.12.5
 # 2026.11.4 keeps all six: its own live-send guard (hasActiveDirectPendingFinalDelivery, cf9a023c222a) ends at the
 # custody release, before the canonical settlement, so telegram-delivery-live-custody and telegram-notice-live-guard
 # stay (openclaw/openclaw#154417 is not in 2026.11.4); the other four regions are unchanged from 2026.11.3.
@@ -585,7 +585,8 @@ EXPECTED_PATCHES = {
     "2026.11.11": _HOTFIX_2026_11_10,  # 0.5.94-full7 (the version full8 updates from): rollback and emergency builds
     "2026.11.13": _HOTFIX_2026_11_10,  # 0.5.94-full8 (the version 0.5.99-full1 updates from): rollback, emergency builds
     "2026.12.3": _HOTFIX_2026_12,  # 0.5.99-full1 (the version 0.5.99-full2 updates from): rollback, emergency builds
-    "2026.12.4": _HOTFIX_2026_12,  # the image default (Dockerfile ARG OPENCLAW_VERSION), from 0.5.99-full2
+    "2026.12.4": _HOTFIX_2026_12,  # 0.5.99-full2 (the version 0.5.99-full3 updates from): rollback, emergency builds
+    "2026.12.5": _HOTFIX_2026_12,  # the image default (Dockerfile ARG OPENCLAW_VERSION), from 0.5.99-full3
 }
 # Telegram patches whose regression tests are one file for all versions (it maps each version to the patched chunk)
 # instead of a part of tests/oc_patches/telegram_hotfix_<version>.test.mjs.
@@ -596,7 +597,8 @@ CROSS_VERSION_TESTS = {"telegram-reply-self-audio": "telegram_reply_self_audio.t
 GATEWAY_PATH_TESTS = {"2026.11.11": "plugin-node-capability-C3FKPhfC.mjs",
                       "2026.11.13": "plugin-node-capability-C3FKPhfC.mjs",  # the chunk is byte-identical
                       "2026.12.3": "plugin-node-capability-C3FKPhfC.mjs",  # and again (also in 2026.12.2)
-                      "2026.12.4": "plugin-node-capability-C3FKPhfC.mjs"}
+                      "2026.12.4": "plugin-node-capability-C3FKPhfC.mjs",
+                      "2026.12.5": "plugin-node-capability-C3FKPhfC.mjs"}
 GATEWAY_PATH_GUARD = b"/^\\/(?:\\/|%2f|%5c)/i.test("  # the minified guard from 2026.11.10 (plugin-node-capability.ts:344)
 
 
