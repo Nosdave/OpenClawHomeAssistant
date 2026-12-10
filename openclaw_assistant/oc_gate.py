@@ -4766,6 +4766,11 @@ class Gate:
         summary.append("config valid")
         # cron inference accounts (full5, report only)
         self.cron_binding_postcheck(cfg, summary)
+        # command owner (report only; doctor only notes it)
+        owner_text = command_owner_text(cfg)
+        if owner_text:
+            self.warn(f"7/8 {owner_text}")
+            summary.append("no command owner (WARN above)")
         # lint (one run)
         lint_t = min(7200, 900 + self.sizes.get("s_mib", self.budget()["s_mib"]))
         res, data = self.oc_json(["doctor", "--lint", "--json", "--all", "--severity-min", "info"], lint_t, "pc-lint")
@@ -5511,6 +5516,67 @@ def codex_cron_ids(state_db, provider="openai-codex"):
             if m:
                 ids.add(m.group(1)[:120])
     return len(rows), sorted(ids)[:200]
+
+
+# --- command owner (report only) -----------------------------------------------------------------
+# OpenClaw's doctor only notes "No channel command owner is configured" (doctor-command-owner.ts
+# noteCommandOwnerHealth: commands.ownerAllowFrom without a non-wildcard entry); a chat allowlist
+# (channels.<id>.allowFrom) does not grant owner authority. Without an owner, owner-only tools are refused in
+# chats, and memory a chat turn writes counts as a non-owner write. The gate repeats it as a WARN and, when the
+# config allows exactly one chat sender, names the command for it. It never writes the config.
+
+def command_owners(cfg):
+    """The configured command owners as OpenClaw's doctor counts them (non-wildcard commands.ownerAllowFrom)."""
+    raw = ((cfg or {}).get("commands") or {}).get("ownerAllowFrom")
+    if not isinstance(raw, list):
+        return []
+    out = []
+    for e in raw:
+        e = str(e if e is not None else "").strip()
+        if e and e != "*" and not e.endswith(":*"):
+            out.append(e)
+    return out
+
+
+def single_chat_sender(cfg):
+    """'<channel>:<id>' when the enabled chat channels allow exactly one sender (allowFrom of the channel and its
+    accounts, wildcards ignored), else None."""
+    found = set()
+    chans = (cfg or {}).get("channels")
+    if not isinstance(chans, dict):
+        return None
+    for ch, c in chans.items():
+        if not isinstance(c, dict) or c.get("enabled") is False:
+            continue
+        lists = [c.get("allowFrom")]
+        accts = c.get("accounts")
+        if isinstance(accts, dict):
+            lists += [a.get("allowFrom") for a in accts.values() if isinstance(a, dict) and a.get("enabled") is not False]
+        for lst in lists:
+            if not isinstance(lst, list):
+                continue
+            for e in lst:
+                e = str(e if e is not None else "").strip()
+                if not e or e == "*" or e.endswith(":*"):
+                    continue
+                found.add(e if e.lower().startswith(f"{str(ch).lower()}:") else f"{ch}:{e}")
+    return next(iter(found)) if len(found) == 1 else None
+
+
+def command_owner_text(cfg):
+    """The WARN text when no command owner is configured, else None."""
+    if command_owners(cfg):
+        return None
+    text = ("no channel command owner is configured (commands.ownerAllowFrom): a chat allowlist does not grant "
+            "owner authority, so owner-only tools are refused in chats and what a chat turn writes to memory counts "
+            "as a non-owner write")
+    sender = single_chat_sender(cfg)
+    if sender:
+        text += (f"; the config allows one chat sender, to make it the owner: openclaw config set "
+                 f"commands.ownerAllowFrom '{json.dumps([sender])}'")
+    else:
+        text += "; set it with openclaw config set commands.ownerAllowFrom '[\"<channel>:<sender id>\"]'"
+    return text
 
 
 # --- cron inference accounts (full5, openclaw/openclaw#192195; report only) ----------------------
