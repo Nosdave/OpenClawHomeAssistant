@@ -913,8 +913,16 @@ UPGRADE_WORK_PREFIX = ".upgrade-"  # state-upgrade.ts WORK_PREFIX
 UPGRADE_PLAN_FILE = "plan.json"  # state-upgrade-tree.ts PLAN_FILE: a durable swap plan, applied by the next start
 _OC_VERSION = r"\d{4}\.\d{1,2}\.\d{1,3}(?:-[0-9A-Za-z][0-9A-Za-z.]{0,40})?"
 # <file>.pre-<OpenClaw version> (state-upgrade-tree.ts applyPlan; pruneGenerations matches ^(.*)\.pre-(\d[^/]*)$). Only a
-# version-shaped suffix, so doctor's .pre-startup-migration-, .pre-acp-* and .pre-exec-approvals-* copies never match
-STARTUP_GENERATION_RE = re.compile(r"[^/]{1,240}\.pre-(" + _OC_VERSION + r")")
+# version-shaped suffix, so doctor's .pre-startup-migration-, .pre-acp-* and .pre-exec-approvals-* copies never match.
+# From 2026.12.6 the first gateway start of a new build (state.upgrade.convergedBuild differs from build-info.json) with
+# a startup migration or config repair pending copies its targets to <file>.pre-<build id>.convergence
+# (state-upgrade-startup.ts captureStateUpgradeConvergenceRestore; build id e.g.
+# 2026.12.7-release-717efdcffbbe-2026-12-09T21-38-30.896Z). Its restore manifest stays in memory (file: undefined), only
+# that start's rollback uses the copies, and outside a release trial (which the add-on never runs) nothing removes them:
+# full plaintext copies of the state and agent databases. They count as startup generations here (deleted after a
+# healthy start, cleanup D2), with the -wal/-shm a later reader leaves beside them.
+_OC_BUILD = _OC_VERSION + r"(?:-release-[0-9a-f]{7,40}-\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}(?:\.\d{1,3})?Z)?"
+STARTUP_GENERATION_RE = re.compile(r"[^/]{1,240}\.pre-(" + _OC_BUILD + r")(?:\.convergence)?(?:-wal|-shm|-journal)?")
 STARTUP_UPGRADE_LOG_RE = re.compile(r"state-upgrade-" + _OC_VERSION + r"\.log")  # in <state>/logs/
 UPGRADE_WORK_RE = re.compile(r"\.upgrade-" + _OC_VERSION + r"-(\d{1,10})-\d{10,16}")  # <ver>-<pid>-<Date.now()>
 # the staged copy of a non-database op beside its live file, .<name><work dir name> (state-upgrade.ts:664-673, e.g.
