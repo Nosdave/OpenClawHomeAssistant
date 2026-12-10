@@ -59,10 +59,17 @@ class CommandOwnerTests(unittest.TestCase):
         self.assertIsNone(G.single_chat_sender({"channels": {"telegram": {"allowFrom": ["*"]}}}))
         self.assertIsNone(G.single_chat_sender({}))
 
+    def test_only_from_the_version_with_the_doctor_note(self):
+        cfg = {"channels": {"telegram": {"allowFrom": ["1001"]}}}
+        for rt, warns in (("2026.10.4", False), ("2026.11.4", False), ("2026.11.13", True), ("2026.12.7", True),
+                          ("garbage", False)):
+            with self.subTest(runtime=rt):
+                self.assertEqual(G.command_owner_text(cfg, rt) is not None, warns)
+
     def test_the_gate_runs_it_in_the_postconditions(self):
         src = (ADDON / "oc_gate.py").read_text()
         body = src.split("    def phase_postconditions(self):", 1)[1].split("\n    def ", 1)[0]
-        self.assertIn("command_owner_text(cfg)", body)
+        self.assertIn('command_owner_text(cfg, self.pkg["version"])', body)
         self.assertIn('self.warn(f"7/8 {owner_text}")', body)
 
 

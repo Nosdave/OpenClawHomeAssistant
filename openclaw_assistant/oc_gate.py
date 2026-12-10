@@ -4767,7 +4767,7 @@ class Gate:
         # cron inference accounts (full5, report only)
         self.cron_binding_postcheck(cfg, summary)
         # command owner (report only; doctor only notes it)
-        owner_text = command_owner_text(cfg)
+        owner_text = command_owner_text(cfg, self.pkg["version"])
         if owner_text:
             self.warn(f"7/8 {owner_text}")
             summary.append("no command owner (WARN above)")
@@ -5563,9 +5563,14 @@ def single_chat_sender(cfg):
     return next(iter(found)) if len(found) == 1 else None
 
 
-def command_owner_text(cfg):
-    """The WARN text when no command owner is configured, else None."""
-    if command_owners(cfg):
+# The doctor note and the commands.ownerAllowFrom authority as checked here: verified in 2026.11.13 to 2026.12.7.
+COMMAND_OWNER_FROM = (2026, 11, 13, 0)
+
+
+def command_owner_text(cfg, runtime=None):
+    """The WARN text when no command owner is configured, else None (also None below COMMAND_OWNER_FROM)."""
+    v = C.version_tuple(runtime) if runtime is not None else COMMAND_OWNER_FROM
+    if not v or v < COMMAND_OWNER_FROM or command_owners(cfg):
         return None
     text = ("no channel command owner is configured (commands.ownerAllowFrom): a chat allowlist does not grant "
             "owner authority, so owner-only tools are refused in chats and what a chat turn writes to memory counts "
