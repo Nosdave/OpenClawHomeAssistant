@@ -7,7 +7,7 @@
 // reply chains (no bot token, no network, no gateway). No runtime dependencies; Node 22 or 24.
 // In a container of the image (the version is read from the package):
 //   node --test tests/oc_patches/telegram_reply_self_audio.test.mjs
-// or against an unpacked package (2026.10.4, 2026.11.4, 2026.11.11, 2026.11.13, 2026.12.3, 2026.12.4 or 2026.12.5) patched by oc_dist_patch.py:
+// or against an unpacked package (2026.10.4, 2026.11.4, 2026.11.11, 2026.11.13, 2026.12.3, 2026.12.4, 2026.12.5 or 2026.12.8) patched by oc_dist_patch.py:
 //   OC_DIST=<copy>/dist node --test tests/oc_patches/telegram_reply_self_audio.test.mjs
 // Negative control: OC_DIST=<stock package>/dist makes the bot-audio cases fail (stock merges the bot's audio).
 import fs from 'node:fs';
@@ -26,6 +26,7 @@ const CHUNKS = {
   '2026.12.3': 'bot-message-Bx7B5lu9.mjs',
   '2026.12.4': 'bot-message--JLypLlf.mjs',
   '2026.12.5': 'bot-message-D9WiJxHM.mjs',
+  '2026.12.8': 'bot-message-vpwoYb_6.mjs',
 };
 // Where the sliced code is and what its names are. From 2026.11.10 the dist is minified: the locals of
 // buildTelegramInboundContextPayload are single letters, and the media-kind set lives in another chunk (the
@@ -81,6 +82,15 @@ const LAYOUT = {
     statements: ['const $=q[0];', 'const Ae='],
     names: { primaryCtx: 'n', visibleReplyChain: 'q', visibleReplyTarget: 'K', replyMedia: 'a', allMedia: 'i',
       audioTranscribedMediaIndex: 'te', replyMediaFacts: 'De', replyBody: 'ke' },
+  },
+  // 2026.12.8 (as 2026.12.6 and 2026.12.7, never shipped): the reply-chain media are de-duplicated by path (a Set) and the bundler renamed the locals;
+  // replyBody now follows the reply-target media fact, so the slice ends before the next statement.
+  '2026.12.8': {
+    helpers: [['send-outbound-C_HnEr9i.mjs', 'const TELEGRAM_MEDIA_KINDS=', 'function parseStickerMetadata('],
+      [null, 'function resolveReplyChainMediaType(', 'async function buildTelegramInboundContextPayload(']],
+    statements: ['const De=Y[0];', 'const Ne='],
+    names: { primaryCtx: 'n', visibleReplyChain: 'Y', visibleReplyTarget: 'K', replyMedia: 'a', allMedia: 'i',
+      audioTranscribedMediaIndex: 'L', replyMediaFacts: 'Ae', replyBody: 'Me' },
   },
 };
 

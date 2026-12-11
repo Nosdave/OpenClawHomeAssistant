@@ -913,8 +913,16 @@ UPGRADE_WORK_PREFIX = ".upgrade-"  # state-upgrade.ts WORK_PREFIX
 UPGRADE_PLAN_FILE = "plan.json"  # state-upgrade-tree.ts PLAN_FILE: a durable swap plan, applied by the next start
 _OC_VERSION = r"\d{4}\.\d{1,2}\.\d{1,3}(?:-[0-9A-Za-z][0-9A-Za-z.]{0,40})?"
 # <file>.pre-<OpenClaw version> (state-upgrade-tree.ts applyPlan; pruneGenerations matches ^(.*)\.pre-(\d[^/]*)$). Only a
-# version-shaped suffix, so doctor's .pre-startup-migration-, .pre-acp-* and .pre-exec-approvals-* copies never match
-STARTUP_GENERATION_RE = re.compile(r"[^/]{1,240}\.pre-(" + _OC_VERSION + r")")
+# version-shaped suffix, so doctor's .pre-startup-migration-, .pre-acp-* and .pre-exec-approvals-* copies never match.
+# From 2026.12.6 the first gateway start of a new build (state.upgrade.convergedBuild differs from build-info.json) with
+# a startup migration or config repair pending copies its targets to <file>.pre-<build id>.convergence
+# (state-upgrade-startup.ts captureStateUpgradeConvergenceRestore; build id e.g.
+# 2026.12.7-release-717efdcffbbe-2026-12-09T21-38-30.896Z). Its restore manifest stays in memory (file: undefined), only
+# that start's rollback uses the copies, and outside a release trial (which the add-on never runs) nothing removes them:
+# full plaintext copies of the state and agent databases. They count as startup generations here (deleted after a
+# healthy start, cleanup D2), with the -wal/-shm a later reader leaves beside them.
+_OC_BUILD = _OC_VERSION + r"(?:-release-[0-9a-f]{7,40}-\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}(?:\.\d{1,3})?Z)?"
+STARTUP_GENERATION_RE = re.compile(r"[^/]{1,240}\.pre-(" + _OC_BUILD + r")(?:\.convergence)?(?:-wal|-shm|-journal)?")
 STARTUP_UPGRADE_LOG_RE = re.compile(r"state-upgrade-" + _OC_VERSION + r"\.log")  # in <state>/logs/
 UPGRADE_WORK_RE = re.compile(r"\.upgrade-" + _OC_VERSION + r"-(\d{1,10})-\d{10,16}")  # <ver>-<pid>-<Date.now()>
 # the staged copy of a non-database op beside its live file, .<name><work dir name> (state-upgrade.ts:664-673, e.g.
@@ -4766,6 +4774,11 @@ class Gate:
         summary.append("config valid")
         # cron inference accounts (full5, report only)
         self.cron_binding_postcheck(cfg, summary)
+        # command owner (report only; doctor only notes it)
+        owner_text = command_owner_text(cfg, self.pkg["version"])
+        if owner_text:
+            self.warn(f"7/8 {owner_text}")
+            summary.append("no command owner (WARN above)")
         # lint (one run)
         lint_t = min(7200, 900 + self.sizes.get("s_mib", self.budget()["s_mib"]))
         res, data = self.oc_json(["doctor", "--lint", "--json", "--all", "--severity-min", "info"], lint_t, "pc-lint")
@@ -5511,6 +5524,72 @@ def codex_cron_ids(state_db, provider="openai-codex"):
             if m:
                 ids.add(m.group(1)[:120])
     return len(rows), sorted(ids)[:200]
+
+
+# --- command owner (report only) -----------------------------------------------------------------
+# OpenClaw's doctor only notes "No channel command owner is configured" (doctor-command-owner.ts
+# noteCommandOwnerHealth: commands.ownerAllowFrom without a non-wildcard entry); a chat allowlist
+# (channels.<id>.allowFrom) does not grant owner authority. Without an owner, owner-only tools are refused in
+# chats, and memory a chat turn writes counts as a non-owner write. The gate repeats it as a WARN and, when the
+# config allows exactly one chat sender, names the command for it. It never writes the config.
+
+def command_owners(cfg):
+    """The configured command owners as OpenClaw's doctor counts them (non-wildcard commands.ownerAllowFrom)."""
+    raw = ((cfg or {}).get("commands") or {}).get("ownerAllowFrom")
+    if not isinstance(raw, list):
+        return []
+    out = []
+    for e in raw:
+        e = str(e if e is not None else "").strip()
+        if e and e != "*" and not e.endswith(":*"):
+            out.append(e)
+    return out
+
+
+def single_chat_sender(cfg):
+    """'<channel>:<id>' when the enabled chat channels allow exactly one sender (allowFrom of the channel and its
+    accounts, wildcards ignored), else None."""
+    found = set()
+    chans = (cfg or {}).get("channels")
+    if not isinstance(chans, dict):
+        return None
+    for ch, c in chans.items():
+        if not isinstance(c, dict) or c.get("enabled") is False:
+            continue
+        lists = [c.get("allowFrom")]
+        accts = c.get("accounts")
+        if isinstance(accts, dict):
+            lists += [a.get("allowFrom") for a in accts.values() if isinstance(a, dict) and a.get("enabled") is not False]
+        for lst in lists:
+            if not isinstance(lst, list):
+                continue
+            for e in lst:
+                e = str(e if e is not None else "").strip()
+                if not e or e == "*" or e.endswith(":*"):
+                    continue
+                found.add(e if e.lower().startswith(f"{str(ch).lower()}:") else f"{ch}:{e}")
+    return next(iter(found)) if len(found) == 1 else None
+
+
+# The doctor note and the commands.ownerAllowFrom authority as checked here: verified in 2026.11.13 to 2026.12.8.
+COMMAND_OWNER_FROM = (2026, 11, 13, 0)
+
+
+def command_owner_text(cfg, runtime=None):
+    """The WARN text when no command owner is configured, else None (also None below COMMAND_OWNER_FROM)."""
+    v = C.version_tuple(runtime) if runtime is not None else COMMAND_OWNER_FROM
+    if not v or v < COMMAND_OWNER_FROM or command_owners(cfg):
+        return None
+    text = ("no channel command owner is configured (commands.ownerAllowFrom): a chat allowlist does not grant "
+            "owner authority, so owner-only tools are refused in chats and what a chat turn writes to memory counts "
+            "as a non-owner write")
+    sender = single_chat_sender(cfg)
+    if sender:
+        text += (f"; the config allows one chat sender, to make it the owner: openclaw config set "
+                 f"commands.ownerAllowFrom '{json.dumps([sender])}'")
+    else:
+        text += "; set it with openclaw config set commands.ownerAllowFrom '[\"<channel>:<sender id>\"]'"
+    return text
 
 
 # --- cron inference accounts (full5, openclaw/openclaw#192195; report only) ----------------------
