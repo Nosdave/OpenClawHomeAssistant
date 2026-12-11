@@ -2220,7 +2220,7 @@ OpenClaw's changelogs:
 
 **Rehearsal.**
 
-REHEARSAL-RESULTS-PENDING-1208
+Sandbox run of the update from a state of `0.5.99-full3` with synthetic data: the gate ended with `[gate] done: MIGRATED 2026.12.8` after 8 minutes (mode `bump` with the encrypted-backup check; schemas 41/43 → 42/45; doctor passes of 3m19s and 2m42s, both exit 0, the second without a config change), and the second start needed no gate. The command owner check warned, as expected for the synthetic config, and named the config command for its one Telegram sender. The gateway was ready after 57 seconds at the first start and 30 at the second, three manual cron runs ended with `ok`, `oc-health` reported 2026.12.8, and OpenClaw's updater answered `host-managed`. The first gateway start left OpenClaw's one-time rollback copies `state/openclaw.sqlite.pre-2026.12.8-release-…Z.convergence` and one agent database copy (full plaintext copies); `oc-upgrade status` listed them, and the add-on's cleanup deleted them (6 files with their `-wal`/`-shm`) after a healthy start (tested with the cleanup clock moved past `gate_cleanup_hours`). Otherwise the new files with secrets were the gate run's own copies, doctor's captures and its pre-migration `.bak` copies, which the gate deletes 48 hours after the run. The same rehearsal with 2026.12.7 (not shipped) gave the same results.
 
 **Runbook from `0.5.99-full3` (OpenClaw 2026.12.5) to `0.5.99-full4` (OpenClaw
 2026.12.8).** The gate runs its short form (mode `bump`); the databases change one-way
