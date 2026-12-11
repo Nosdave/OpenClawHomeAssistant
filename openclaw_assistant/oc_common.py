@@ -777,7 +777,7 @@ RUNTIME_CAPS = (
     # cronInferenceMigrationPayload). The start warning also names an unbound job on the Codex runtime whose first
     # credential is a stored profile (58d61ea04e2 #205873, server-cron-inference.ts)
     ("cron_system_event_accounts", (2026, 11, 13, 0)),
-    # The 2026.12 release line (2026.12.1 onwards; the add-on bundles 2026.12.7, and every source file named below
+    # The 2026.12 release line (2026.12.1 onwards; the add-on bundles 2026.12.8, and every source file named below
     # exists in the 2026.12.1 tag too). `openclaw gateway run` no longer upgrades the state by copy and swap
     # (d85075e913d #205165: state-upgrade-tree.ts and the doctor-on-a-copy run are gone). Every admitted start runs
     # upgradeStateDirectory (state-upgrade.ts, state-upgrade-startup.ts) on the live files instead: schema steps for

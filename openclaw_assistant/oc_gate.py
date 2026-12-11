@@ -5571,7 +5571,7 @@ def single_chat_sender(cfg):
     return next(iter(found)) if len(found) == 1 else None
 
 
-# The doctor note and the commands.ownerAllowFrom authority as checked here: verified in 2026.11.13 to 2026.12.7.
+# The doctor note and the commands.ownerAllowFrom authority as checked here: verified in 2026.11.13 to 2026.12.8.
 COMMAND_OWNER_FROM = (2026, 11, 13, 0)
 
 

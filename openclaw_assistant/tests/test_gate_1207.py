@@ -1,4 +1,4 @@
-"""OpenClaw 2026.12.6/2026.12.7 (0.5.99-full4 bundles 2026.12.7; schemas 42/45).
+"""OpenClaw 2026.12.6 to 2026.12.8 (0.5.99-full4 bundles 2026.12.8; schemas 42/45).
 
 From 2026.12.6 the first gateway start of a new build copies the targets of a pending startup migration (or config
 repair) to <file>.pre-<build id>.convergence (state-upgrade-startup.ts captureStateUpgradeConvergenceRestore). The
@@ -21,6 +21,7 @@ for _p in (str(ADDON), str(TESTS)):
 import oc_gate as G  # noqa: E402
 
 BUILD = "2026.12.7-release-717efdcffbbe-2026-12-09T21-38-30.896Z"
+BUILD_1208 = "2026.12.8-release-d62c5728597f-2026-12-10T18-08-53.513Z"  # dist/build-info.json buildId
 
 
 class ConvergenceCopyTests(unittest.TestCase):
@@ -30,6 +31,7 @@ class ConvergenceCopyTests(unittest.TestCase):
                      f"openclaw.sqlite.pre-{BUILD}.convergence-wal",
                      f"openclaw.sqlite.pre-{BUILD}.convergence-shm",
                      f"openclaw.json.pre-{BUILD}.convergence",
+                     f"openclaw.sqlite.pre-{BUILD_1208}.convergence",
                      "openclaw.sqlite.pre-2026.12.7", "openclaw.sqlite.pre-2026.11.10-beta.1"):
             with self.subTest(name=name):
                 self.assertIsNotNone(G.STARTUP_GENERATION_RE.fullmatch(name))
