@@ -3554,6 +3554,13 @@ class Gate:
         fallback on a stored login, AWS SDK credentials) keep their WARN lines, and the jobs it does not bind are
         reported again after the migration."""
         caps = self.caps()
+        if caps["cron_unbound_chat_account"] and not (self.j or {}).get("first_write_at"):
+            try:
+                n = cron_unbound_job_count(self.gp["STATE"] / "state" / "openclaw.sqlite")
+            except (sqlite3.Error, C.NodeQueryError, OSError, ValueError, TypeError):
+                n = 0
+            if n:
+                self.say(f"{self.pn('precheck')} info: {cron_unbound_chat_text(n, self.pkg['version'])}")
         if not caps["cron_refusal"] or (self.j or {}).get("first_write_at"):
             return None
         rt, dm, pn = self.pkg["version"], caps["cron_doctor_migration"], self.pn("precheck")
@@ -5571,7 +5578,7 @@ def single_chat_sender(cfg):
     return next(iter(found)) if len(found) == 1 else None
 
 
-# The doctor note and the commands.ownerAllowFrom authority as checked here: verified in 2026.11.13 to 2026.12.8.
+# The doctor note and the commands.ownerAllowFrom authority as checked here: verified in 2026.11.13 to 2026.12.10.
 COMMAND_OWNER_FROM = (2026, 11, 13, 0)
 
 
@@ -5897,6 +5904,30 @@ def cron_jobs_inventory(state_db):
         out.append({"store_key": sk, "id": str(jid), "name": str(name or ""), "enabled": bool(enabled),
                     "runtime_authority": (sk, jid) in authority, "job": job, "retired_review": retired})
     return out
+
+
+def cron_unbound_job_count(state_db):
+    """Enabled agentTurn cron jobs without a recorded inference account (inferenceBinding / authProfileBinding)
+    in the pre-migration state (cron_jobs_inventory: [] without the table or for the wide-row layout). For the
+    runtime_caps cron_unbound_chat_account info line only."""
+    n = 0
+    for x in cron_jobs_inventory(state_db):
+        job = x.get("job") or {}
+        if not x.get("enabled") or x.get("retired_review") or x.get("runtime_authority"):
+            continue
+        if (job.get("payload") or {}).get("kind") not in (None, "agentTurn"):
+            continue
+        if not job.get("inferenceBinding") and not job.get("authProfileBinding"):
+            n += 1
+    return n
+
+
+def cron_unbound_chat_text(n, runtime):
+    """Precheck info line on a 2026.12.9+ runtime (runtime_caps cron_unbound_chat_account)."""
+    return (f"{n} enabled automation(s) have no recorded inference account: OpenClaw {runtime} no longer refuses "
+            "such jobs; they choose their account like a chat turn (a recorded account that no longer exists is "
+            "skipped with a warning in OpenClaw's log), and saved automations keep the permissions of the person "
+            "who requested them. Nothing to do before the update.")
 
 
 def _store_profile_ref(p):
