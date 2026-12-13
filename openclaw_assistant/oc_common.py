@@ -777,13 +777,14 @@ RUNTIME_CAPS = (
     # cronInferenceMigrationPayload). The start warning also names an unbound job on the Codex runtime whose first
     # credential is a stored profile (58d61ea04e2 #205873, server-cron-inference.ts)
     ("cron_system_event_accounts", (2026, 11, 13, 0)),
-    # The 2026.12 release line (2026.12.1 onwards; the add-on bundles 2026.12.5, and every source file named below
+    # The 2026.12 release line (2026.12.1 onwards; the add-on bundles 2026.12.10, and every source file named below
     # exists in the 2026.12.1 tag too). `openclaw gateway run` no longer upgrades the state by copy and swap
     # (d85075e913d #205165: state-upgrade-tree.ts and the doctor-on-a-copy run are gone). Every admitted start runs
     # upgradeStateDirectory (state-upgrade.ts, state-upgrade-startup.ts) on the live files instead: schema steps for
     # a state or agent database below the bundled schema ("Migrated <path> in place from schema <n>."), the legacy
     # file import, an automatic config repair when the config needs one, and two cron repairs (the scheduled tool
-    # policy, and the inference accounts when a job has none). It writes no work folder, no plan.json, no
+    # policy, and, up to 2026.12.8, the inference accounts when a job has none; 2026.12.9 removed that repair
+    # with the whole inference-account system, see cron_unbound_chat_account). It writes no work folder, no plan.json, no
     # `<file>.pre-<version>` and no logs/state-upgrade-*.log; the cron repairs save
     # `openclaw.sqlite.pre-startup-migration-<uuid>.bak` (backupDoctorSqliteDatabases). A step that fails ends the
     # start with exit code 78 ("State migration to <build> stopped: ...", "The config is invalid (...). Run
@@ -834,8 +835,26 @@ RUNTIME_CAPS = (
     # Control UI; opt-in up to 2026.11.13, templates/availability.ts). The add-on leaves both to the owner: the
     # gate's precheck names each one the config does not set (Gate.new_defaults_info)
     ("keep_warm_and_templates_on", (2026, 12, 1, 0)),
+    # 2026.12.9 removes the recorded-inference-account system for cron jobs (cron/inference-binding*.ts,
+    # scheduled-unrecorded-account.ts and doctor's core/doctor/cron-inference-accounts check are gone): a job
+    # without a recorded account selects its account like a chat turn, and one whose recorded account no longer
+    # exists logs "[cron:<id>] Recorded inference account <id> no longer exists; selecting the account like a chat
+    # turn." and goes on (cron/isolated-agent run, transferredCronAuthContext). Saved automations and CLI scripts
+    # keep the requester's permissions and sandbox role (#215308, #216080, #216180). The caps of the old system end
+    # there (RUNTIME_CAPS_UNTIL); the gate's precheck names the new behaviour instead (Gate.cron_binding_forecast)
+    ("cron_unbound_chat_account", (2026, 12, 9, 0)),
 )
 CAP_NAMES = tuple(n for n, _v in RUNTIME_CAPS)
+# The first OpenClaw version that no longer has a capability (exclusive upper bound; a capability without an entry
+# stays on). From 2026.12.9 the cron inference-account system is gone (see cron_unbound_chat_account): no refusal
+# (cron_refusal), no doctor binding migration (cron_doctor_migration, cron_doctor_binds_codex,
+# cron_system_event_accounts), no run-inference routing (cron_bound_live_fallbacks) and no start-time warning
+# (cron_load_warn_stored_only). Still there in 2026.12.10: the default cron partition identity
+# (cron_partition_binding), doctor's pre-migration cron backup (cron_backup_premigration) and the cron owner
+# profiles (cron_owner_profiles).
+RUNTIME_CAPS_UNTIL = {name: (2026, 12, 9, 0) for name in (
+    "cron_refusal", "cron_doctor_migration", "cron_bound_live_fallbacks", "cron_load_warn_stored_only",
+    "cron_doctor_binds_codex", "cron_system_event_accounts")}
 # Build-time record (Dockerfile): {"openclaw_version": ..., <cap>: true|false} for capabilities the image can
 # prove by a dist grep (e.g. a backported doctor step the version table cannot know).
 FEATURES_FILE = "/usr/local/lib/oc-addon/openclaw-features.json"
@@ -852,12 +871,13 @@ def runtime_features(version):
 def runtime_caps(pkg):
     """{capability: bool} of the bundled OpenClaw (`pkg`: runtime_package() or a version string).
 
-    The version table RUNTIME_CAPS is the floor; the image's record (runtime_features) can only switch a
-    capability on, so a reworded dist string never turns a check off. Unknown versions give all False.
-    Never raises."""
+    The version table RUNTIME_CAPS is the floor and RUNTIME_CAPS_UNTIL the first version without the capability;
+    the image's record (runtime_features) can only switch a capability on, so a reworded dist string never turns a
+    check off. Unknown versions give all False. Never raises."""
     version = pkg.get("version") if isinstance(pkg, dict) else pkg
     v = version_tuple(version)
-    caps = {name: bool(v and v >= since) for name, since in RUNTIME_CAPS}
+    caps = {name: bool(v and v >= since and not (name in RUNTIME_CAPS_UNTIL and v >= RUNTIME_CAPS_UNTIL[name]))
+            for name, since in RUNTIME_CAPS}
     for name, on in runtime_features(version).items():
         caps[name] = caps[name] or on
     return caps

@@ -306,6 +306,10 @@ class RuntimeCapsTests(TmpCase):
     AT_1201 = dict(AT_11113, startup_inplace_upgrade=True, release_launcher=True, gateway_plugin_maintenance=True,
                    gateway_keeps_argv=True, no_implicit_model=True, cron_owner_profiles=True,
                    keep_warm_and_templates_on=True)
+    # 2026.12.9: the cron inference-account system is gone (RUNTIME_CAPS_UNTIL); jobs choose their account like a chat
+    AT_1209 = dict(AT_1201, cron_refusal=False, cron_doctor_migration=False, cron_bound_live_fallbacks=False,
+                   cron_load_warn_stored_only=False, cron_doctor_binds_codex=False, cron_system_event_accounts=False,
+                   cron_unbound_chat_account=True)
 
     def setUp(self):
         super().setUp()
@@ -327,7 +331,9 @@ class RuntimeCapsTests(TmpCase):
                  ("2026.11.10", self.AT_11110), ("2026.11.11", self.AT_11110), ("2026.11.12", self.AT_11110),
                  ("2026.11.13", self.AT_11113), ("2026.12.1-beta.1", self.AT_1201),
                  ("2026.12.1", self.AT_1201), ("2026.12.2", self.AT_1201), ("2026.12.3", self.AT_1201),
-                 ("2026.12.4", self.AT_1201), ("2026.12.5", self.AT_1201)]
+                 ("2026.12.4", self.AT_1201), ("2026.12.5", self.AT_1201),
+                 ("2026.12.7", self.AT_1201), ("2026.12.8", self.AT_1201), ("2026.12.9-beta.1", self.AT_1209),
+                 ("2026.12.9", self.AT_1209), ("2026.12.10", self.AT_1209), ("2027.1.1", self.AT_1209)]
         for version, want in table:
             with self.subTest(version=version):
                 self.assertEqual(C.runtime_caps(version), want)
@@ -342,6 +348,27 @@ class RuntimeCapsTests(TmpCase):
         self.ff.unlink()
         self.ff.mkdir()  # a directory where the file should be
         self.assertEqual(C.runtime_caps("2026.10.10"), self.AT_1010)
+
+    def test_until_bounds_end_a_capability(self):
+        self.assertTrue(set(C.RUNTIME_CAPS_UNTIL) <= set(C.CAP_NAMES))
+        since = dict(C.RUNTIME_CAPS)
+        for name, until in C.RUNTIME_CAPS_UNTIL.items():
+            with self.subTest(cap=name):
+                self.assertLess(since[name], until)
+                self.assertTrue(C.runtime_caps("2026.12.8")[name])
+                self.assertFalse(C.runtime_caps("2026.12.9")[name])
+        # the caps the 2026.12.10 dist still has stay on
+        caps = C.runtime_caps("2026.12.10")
+        for name in ("cron_partition_binding", "cron_backup_premigration", "cron_owner_profiles", "release_launcher"):
+            self.assertTrue(caps[name], name)
+
+    def test_image_record_still_switches_on_past_an_until_bound(self):
+        # a dist that still carries the refusal string (the record proves it) keeps the check
+        self.ff.write_text(json.dumps({"openclaw_version": "2026.12.10", "cron_refusal": True}))
+        self.assertTrue(C.runtime_caps("2026.12.10")["cron_refusal"])
+        self.ff.write_text(json.dumps({"openclaw_version": "2026.12.10", "cron_refusal": False,
+                                       "cron_doctor_migration": False}))
+        self.assertEqual(C.runtime_caps("2026.12.10"), self.AT_1209)
 
     def test_table_names_are_unique_and_ordered_by_version(self):
         self.assertEqual(len(set(C.CAP_NAMES)), len(C.CAP_NAMES))
