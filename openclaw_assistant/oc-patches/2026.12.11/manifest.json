@@ -1,0 +1,41 @@
+{
+  "openclaw_version": "2026.12.11",
+  "patches": [
+    {
+      "name": "memory-search-half-life",
+      "file": "dist/memory-search-DWOt3FHU.mjs",
+      "region": "//!src/agents/memory-search.ts",
+      "stock_sha256": "5650edb05ae7e3d914761b2335aa9303208dc421fa7c8847bca2e0ec3a920127",
+      "patched_sha256": "fe78a86f4910f46959f05b2489ee10f6378cb7bac9d52c858c1d50922aeef7b3",
+      "diff": "memory-search-half-life.patch",
+      "note": "Memory search temporal-decay half-life 365 days instead of the hard-coded 30 (see DOCS.md, \"Memory search recency\"; 2026.12.8 still hard-codes 30 days in src/agents/memory-search.ts and the doctor still strips memory.search.query.hybrid.temporalDecay.halfLifeDays as a retired tuning key). minScore is checked before the decay, so the half-life only sets the ranking (and with it which eligible hits fit into the returned maxResults, default 6). The module line (line 3, the file's last line, no final newline) grew in 2026.12.6 (memory.search.multimodal.allowPartial), so the edit is anchored on `temporalDecay:{enabled:true,halfLifeDays:30}}}`, which occurs once. Same edit as the 2026.11.4 to 2026.12.5 sets. The 2026.12.8 chunk is identical to 2026.12.7 apart from chunk names (2026.12.6 and 2026.12.7 were never shipped). 2026.12.10 (2026.12.9 was skipped) still hard-codes 30 days and the doctor still strips the key; its module line also gained memory.search.excludePaths, the anchored edit is unchanged. 2026.12.11: the module is unchanged from 2026.12.10 apart from chunk names (and, for the send chunk, the hashes in its import line); the edit is the same."
+    },
+    {
+      "name": "telegram-voice-text-first",
+      "file": "dist/send-CL_KV-lW.mjs",
+      "region": "//!extensions/telegram/src/send-message.ts",
+      "stock_sha256": "ee6dc63f7cb6500e68683647383eb907ce264e4c5a9c0f74d72ba0504f7d10e3",
+      "patched_sha256": "4d85648b48bcf59831276b73896e03629bb62050284f3e1bdbc79b110dd8f3d5",
+      "diff": "telegram-voice-text-first.patch",
+      "note": "Telegram hotfix TG-20261023 (1/2): a single voice reply whose text exceeds the caption limit sends and confirms the text first, then the audio without caption; a network failure or voice-privacy rejection of the audio keeps the text and is not retried. Line 38 (sendMessageTelegram and sendMediaBatch, same minified locals as 2026.12.5) is byte-identical to 2026.12.5. From 2026.12.6 the Telegram network helpers live in the fetch-transport chunk (extensions/telegram/src/request-authority.ts, network-errors.ts, fetch-transport.ts), so hunk 1 adds findTelegramRequestAuthorityError (export a of fetch-transport-CyeUg1p4.mjs (2026.12.7: fetch-transport-9OPFkmY3.mjs)) to the send chunk's existing import from that chunk, instead of the former fetch-chunk import (export o). Same logic as the 2026.11.4 to 2026.12.5 sets. The 2026.12.8 chunk is identical to 2026.12.7 apart from chunk names (2026.12.6 and 2026.12.7 were never shipped). Hunk 1 is anchored on the import of runtime-env-D5KJWKMA.mjs that precedes the fetch-transport import. The 2026.12.10 chunk differs from 2026.12.8 only in chunk names and import order (image-ops and web-media imports moved); lines 1 and 38 are otherwise byte-identical, and findTelegramRequestAuthorityError is still export a of fetch-transport-Cr_ah_D9.mjs. Hunk 1 is anchored on the import of runtime-env-reNSMpQk.mjs that precedes the fetch-transport import. 2026.12.11: the module is unchanged from 2026.12.10 apart from chunk names (and, for the send chunk, the hashes in its import line); the edit is the same."
+    },
+    {
+      "name": "telegram-fetch-fresh-audio",
+      "file": "dist/fetch-transport-C0rTQC1O.mjs",
+      "region": "//!extensions/telegram/src/fetch-transport.ts",
+      "stock_sha256": "5023f7eac29f92b635fd7bd9fb468d3ecc71bb2683706a95ed649ac495e78c0e",
+      "patched_sha256": "5f593c32afc722debaf85663aafb1809053501fa687093759961e032d9217cb0",
+      "diff": "telegram-fetch-fresh-audio.patch",
+      "note": "Telegram hotfix TG-20261023 (2/2): sendVoice/sendAudio use a fresh connection like sendMessage, with the same rule that a request Telegram may have received is not replayed (isSafeToRetrySendError). From 2026.12.6 resolveTelegramTransport moved from extensions/telegram/src/fetch.ts to extensions/telegram/src/fetch-transport.ts (chunk fetch-transport-CyeUg1p4.mjs (2026.12.7: fetch-transport-9OPFkmY3.mjs), line 15); the logic is unchanged, the minified locals were renamed (closed x -> S, method n -> r, send flag r -> i). Not fixed upstream: 2026.12.8 still lists only sendmessage and sendrichmessage. The 2026.12.8 chunk is identical to 2026.12.7 apart from chunk names (2026.12.6 and 2026.12.7 were never shipped). Not fixed upstream through 2026.12.10: line 15 of fetch-transport-Cr_ah_D9.mjs is byte-identical to 2026.12.8. 2026.12.11: the module is unchanged from 2026.12.10 apart from chunk names (and, for the send chunk, the hashes in its import line); the edit is the same."
+    },
+    {
+      "name": "telegram-reply-self-audio",
+      "file": "dist/bot-message-lNqVK7ok.mjs",
+      "region": "//!extensions/telegram/src/bot-message-context.session.ts",
+      "stock_sha256": "ff4c97925c4507dec3f1f43f90450517a5acd3a4f1a80ae3439f5b98108000b7",
+      "patched_sha256": "13b70046d45cbd8d8e016908db9c0f5e337a8fa5e3a61d5518fc5afa7971b654",
+      "diff": "telegram-reply-self-audio.patch",
+      "note": "Telegram hotfix TG-20261112: voice and audio of a replied-to message the bot itself sent are no longer merged into the user's turn media; they stay in the reply chain under the bot's name. From 2026.12.6 bot-message-context.session.ts de-duplicates the reply-chain media by path (a Set ke) and the bundler renamed the locals (visibleReplyChain Y, visibleReplyTarget K, replyMedia a, primaryCtx n as before, replyMediaFacts Ae, replyBody Me); the chain filter goes into the existing early return (before the path is recorded) and the reply-target media list is filtered as before. Line 23 of the session module. The 2026.12.8 chunk is identical to 2026.12.7 apart from chunk names (2026.12.6 and 2026.12.7 were never shipped). In 2026.12.10 the session runtime is imported statically (const X=ee instead of awaiting loadTelegramMessageContextSessionRuntime); the reply-chain code and its locals are unchanged, so the same edit applies. 2026.12.11: the module is unchanged from 2026.12.10 apart from chunk names (and, for the send chunk, the hashes in its import line); the edit is the same."
+    }
+  ]
+}
