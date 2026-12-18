@@ -1,13 +1,22 @@
-// Regression tests for the Telegram hotfix TG-20261023 on OpenClaw 2026.12.11 (oc-patches/2026.12.11:
+// Regression tests for the Telegram hotfix TG-20261023 on OpenClaw 2026.12.14 (oc-patches/2026.12.14:
 // telegram-voice-text-first, telegram-fetch-fresh-audio). The cases are those of the 2026.12.5 harness. What moved in
-// 2026.12.6 (2026.12.7, 2026.12.8, 2026.12.10 and 2026.12.11 are identical to 2026.12.6 here apart from chunk names and import order):
+// 2026.12.6 (2026.12.7, 2026.12.8, 2026.12.10 and 2026.12.11 are identical to 2026.12.6 here apart from chunk names and import order;
+// 2026.12.14 renamed locals, see below):
 //  - resolveTelegramTransport moved from extensions/telegram/src/fetch.ts to extensions/telegram/src/fetch-transport.ts,
 //    which also holds network-errors.ts and request-authority.ts; FETCH is that chunk. Its logic is unchanged, the
 //    minified locals were renamed (closed x -> S, sourceFetch u -> d, stickyAttemptIndex _ -> v, transportAttempts
 //    g -> _, primaryProbeDue y -> b), and captureResponse now reads an optional capture runtime from the outer scope
 //    (n; the harness passes null, so nothing is captured).
-//  - the send chunk imports the network helpers and findTelegramRequestAuthorityError (export a) from that chunk;
-//    sendMediaBatch (send-message.ts, line 38) is byte-identical to 2026.12.5.
+//  - the send chunk imports the network helpers and findTelegramRequestAuthorityError (export a; 2026.12.14: export o)
+//    from that chunk; sendMediaBatch (send-message.ts, line 38) is byte-identical to 2026.12.5 up to 2026.12.11.
+// What moved in 2026.12.12 (2026.12.14 is the same here; 2026.12.12 and 2026.12.13 were skipped):
+//  - prepareTelegramOutbound also returns requestedTo/requestedThreadId, so the bundler renamed the outer locals of
+//    sendMessageTelegram (mediaUrls h -> _, finalMediaBatch m -> g, replyMarkup _ -> y, singleUseReplyTo v -> b,
+//    sender w -> E, chatId l -> d, sendChunkedText E -> O) and the destructured media plan of sendMediaBatch
+//    (mediaPlan u -> l, mediaSender d -> u, captions g/y -> m/h, followUpText b -> v). The logic is unchanged.
+//  - resolveTelegramTransport retries a getFile download whose connection was reset (isGetFileReset, calling the
+//    module-level isTelegramDownloadConnectionReset; the harness provides one that never matches, since no case
+//    here is a getFile); its outer locals are those of 2026.12.6.
 // What differs from 2026.11.4:
 //  - the former parts telegram-delivery-live-custody and telegram-notice-live-guard are gone: OpenClaw fixes the
 //    "couldn't confirm" notice for a reply that is still being sent itself (openclaw/openclaw#154417, commit
@@ -30,10 +39,10 @@
 //  - sendMediaBatch reads pendingMessageEffectParams (Telegram message effects, c1be284382d / #191646: an effect
 //    goes on the first message Telegram accepts); the harness provides it and checks that with text-first the effect
 //    and the inline keyboard go with the text, not with the voice.
-// Run in a container of the image built with OPENCLAW_VERSION=2026.12.11:
-//   node --test tests/oc_patches/telegram_hotfix_2026.12.11.test.mjs
+// Run in a container of the image built with OPENCLAW_VERSION=2026.12.14:
+//   node --test tests/oc_patches/telegram_hotfix_2026.12.14.test.mjs
 // or against an unpacked package patched by oc_dist_patch.py whose runtime dependencies resolve:
-//   OC_DIST=<copy>/dist OC_STOCK_DIST=<package>/dist node --test tests/oc_patches/telegram_hotfix_2026.12.11.test.mjs
+//   OC_DIST=<copy>/dist OC_STOCK_DIST=<package>/dist node --test tests/oc_patches/telegram_hotfix_2026.12.14.test.mjs
 import fs from 'node:fs';
 import vm from 'node:vm';
 import assert from 'node:assert/strict';
@@ -42,14 +51,14 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 
-const OPENCLAW_VERSION = '2026.12.11';
-// Patched chunks (tests/test_dist_patch.py checks these names against oc-patches/2026.12.11/manifest.json).
-const SEND = 'send-CL_KV-lW.mjs';
-const FETCH = 'fetch-transport-C0rTQC1O.mjs';
+const OPENCLAW_VERSION = '2026.12.14';
+// Patched chunks (tests/test_dist_patch.py checks these names against oc-patches/2026.12.14/manifest.json).
+const SEND = 'send-B5U4VNYF.mjs';
+const FETCH = 'fetch-transport-BXxvNhOu.mjs';
 // Minified outer locals the sliced code reads (send: sendMessageTelegram; fetch: resolveTelegramTransport).
 const LOCALS = {
-  send: { text: 't', opts: 'n', mediaUrls: 'h', finalMediaBatch: 'm', replyMarkup: '_', singleUseReplyTo: 'v',
-    sender: 'w', chatId: 'l', cfg: 'i', account: 'a', ownerAgentId: 's', api: 'o', sendChunkedText: 'E' },
+  send: { text: 't', opts: 'n', mediaUrls: '_', finalMediaBatch: 'g', replyMarkup: 'y', singleUseReplyTo: 'b',
+    sender: 'E', chatId: 'd', cfg: 'i', account: 'a', ownerAgentId: 's', api: 'o', sendChunkedText: 'O' },
   fetch: { closed: 'S', sourceFetch: 'd', stickyAttemptIndex: 'v', transportAttempts: '_', primaryProbeDue: 'b', captureRuntime: 'n' },
 };
 
@@ -88,9 +97,9 @@ const sliceOnce = (s, a, b) => {
 const named = (map, values) => Object.fromEntries(Object.entries(values).map(([k, v]) => [map[k] ?? assert.fail(`no local for ${k}`), v]));
 
 // sendMediaBatch is one statement of the one-line send-message module; the slice ends with its ';'.
-const mediaStart = 'const sendMediaBatch=async e=>{', mediaEnd = 'if(h.length>0){';
+const mediaStart = 'const sendMediaBatch=async e=>{', mediaEnd = 'if(_.length>0){';
 // The destructuring the patch edits, with the minified names LOCALS relies on (fails if the build renames them).
-const mediaShape = 'const r=e[0];const{media:c,mediaPlan:u,mediaSender:d,documentSender:f}=r;const p=r.index===0?_:void 0;m=r.index+e.length===h.length;';
+const mediaShape = 'const r=e[0];const{media:c,mediaPlan:l,mediaSender:u,documentSender:f}=r;const p=r.index===0?y:void 0;g=r.index+e.length===_.length;';
 const EFFECT = { message_effect_id: 'synthetic-effect' };
 const KEYBOARD = { inline_keyboard: [[{ text: 'synthetic', callback_data: 'x' }]] };
 function mediaHarness({ long = true, voice = true, failure, signalAborted = false, textFailure, replyMarkup, source = send } = {}) {
@@ -208,6 +217,7 @@ async function transportHarness(method, error, source = fetchSource, { direct = 
     expectDefined: x => x, promoteStickyAttempt: () => {}, recordAttemptFailure: () => {}, recordSuccessfulAttempt: () => {}, describeProxyTunnelFailure: () => null,
     captureHttpExchangeAsync: async () => {}, resolveRequestUrl: () => 'https://synthetic.invalid', randomUUID: () => 'synthetic',
     TelegramRequestNotStartedError: NotStarted, collectErrorCodes: e => new Set(e?.code ? [e.code] : []),
+    isTelegramDownloadConnectionReset: () => false, // 2026.12.12: getFile-only retry; no case here is a getFile
   });
   vm.runInContext(sliceOnce(source, transportStart, transportEnd) + '\nglobalThis.run=resolvedFetch;', scope);
   let failed = false, notStarted = false;

@@ -532,18 +532,19 @@ class Docs1111Tests(unittest.TestCase):
 
     def test_pins_and_texts_name_the_bundled_version(self):
         version = self.dockerfile_arg("OPENCLAW_VERSION")
-        self.assertEqual(version, "2026.12.11")
-        # after openclaw@2026.12.11 (npm, 2026-12-14T09:53:31.012Z), the last package the image resolves with this cutoff
-        # (its newest exact dependency @openclaw/ai@2026.12.11: 2026-12-14T09:33:35.881Z; the lockstep plugins:
-        # 09:09-09:15Z), and close to it, so later releases of the tree's packages are not resolved
-        self.assertGreater(self.dockerfile_arg("NPM_BEFORE"), "2026-12-14T09:53:31.012Z")
-        self.assertLess(self.dockerfile_arg("NPM_BEFORE"), "2026-12-14T10:15:00Z")
+        self.assertEqual(version, "2026.12.14")
+        # after openclaw@2026.12.14 (npm, 2026-12-17T07:31:46.623Z), the last package the image resolves with this cutoff
+        # (its newest exact dependency @openclaw/ai@2026.12.14: 2026-12-17T06:59:11.440Z; the lockstep plugins:
+        # 06:32-06:36Z), and close to it, so later releases of the tree's packages are not resolved
+        self.assertGreater(self.dockerfile_arg("NPM_BEFORE"), "2026-12-17T07:31:46.623Z")
+        self.assertLess(self.dockerfile_arg("NPM_BEFORE"), "2026-12-17T07:55:00Z")
         # the NPM_BEFORE comment names the publish time of the pinned version, not an older pin's
         docker = (ADDON / "Dockerfile").read_text()
-        self.assertIn(f"(openclaw@{version},\n#                         2026-12-14T09:53:31.012Z", docker)
+        self.assertIn(f"(openclaw@{version},\n#                         2026-12-17T07:31:46.623Z", docker)
         for older in ("2026-11-10T18:00:00Z", "2026-11-24T10:14:12.508Z", "2026-11-24T10:15:00Z",
                       "2026-11-25T05:07:34.288Z", "2026-11-25T05:08:00Z", "2026-12-03T20:11:23.078Z",
-                      "2026-12-03T20:12:00Z", "2026-12-10T21:08:26.791Z", "2026-12-10T21:09:00Z"):
+                      "2026-12-03T20:12:00Z", "2026-12-10T21:08:26.791Z", "2026-12-10T21:09:00Z",
+                      "2026-12-14T09:53:31.012Z", "2026-12-14T09:54:00Z"):
             self.assertNotIn(older, docker)
         docs = (self.REPO / "DOCS.md").read_text(encoding="utf-8")
         self.assertIn(f"This fork now ships **OpenClaw `{version}`**", docs)

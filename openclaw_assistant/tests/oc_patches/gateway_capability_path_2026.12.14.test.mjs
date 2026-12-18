@@ -1,5 +1,6 @@
-// Upstream check for OpenClaw 2026.12.11 (no add-on patch). 2026.12.11 carries openclaw/openclaw#190863 itself
-// (d4c687ac8c97, src/gateway/plugin-node-capability.ts:343-344; the chunk is byte-identical to 2026.12.10), so oc-patches/2026.12.11 has no
+// Upstream check for OpenClaw 2026.12.14 (no add-on patch). 2026.12.14 carries openclaw/openclaw#190863 itself
+// (d4c687ac8c97, src/gateway/plugin-node-capability.ts:343-344; the module is byte-identical to 2026.12.10, only the chunk name
+// and its import order changed), so oc-patches/2026.12.14 has no
 // gateway-capability-path-guard. These tests check that the bundled stock function still marks a capability-scoped
 // path /__openclaw__/cap/<cap>/<rest> as malformed when <rest> starts with a second slash or an encoded slash or
 // backslash. The callers then answer 400 (server-http-request.ts:283-286, server-http-upgrades.ts:301-304).
@@ -8,10 +9,10 @@
 // '//!src/gateway/plugin-node-capability.ts'; the anchors are minified code, each once in the chunk.
 // They run the real normalizePluginNodeCapabilityScopedUrl in a vm with synthetic URLs (no gateway, no network, no
 // runtime dependencies; normalizeOptionalString is the string-coerce one-liner). Node 22 or 24.
-// In a container of the image built with OPENCLAW_VERSION=2026.12.11:
-//   node --test tests/oc_patches/gateway_capability_path_2026.12.11.test.mjs
+// In a container of the image built with OPENCLAW_VERSION=2026.12.14:
+//   node --test tests/oc_patches/gateway_capability_path_2026.12.14.test.mjs
 // or against an unpacked package (stock or patched by oc_dist_patch.py, the chunk is not patched):
-//   OC_DIST=<package>/dist node --test tests/oc_patches/gateway_capability_path_2026.12.11.test.mjs
+//   OC_DIST=<package>/dist node --test tests/oc_patches/gateway_capability_path_2026.12.14.test.mjs
 // A failure here means a later build lost the upstream guard: re-add the patch to oc-patches/<version>/.
 import fs from 'node:fs';
 import vm from 'node:vm';
@@ -20,9 +21,9 @@ import { test } from 'node:test';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 
-const OPENCLAW_VERSION = '2026.12.11';
+const OPENCLAW_VERSION = '2026.12.14';
 // Stock chunk (not patched; the marker line below pins the module it holds).
-const CHUNK = 'plugin-node-capability-C3FKPhfC.mjs';
+const CHUNK = 'plugin-node-capability-Bm6dJr_K.mjs';
 
 const distDir = process.env.OC_DIST || path.join(execFileSync('npm', ['root', '-g'], { encoding: 'utf8' }).trim(), 'openclaw', 'dist');
 const version = JSON.parse(fs.readFileSync(path.join(distDir, '..', 'package.json'), 'utf8')).version;
