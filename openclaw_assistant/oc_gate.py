@@ -921,7 +921,7 @@ _OC_VERSION = r"\d{4}\.\d{1,2}\.\d{1,3}(?:-[0-9A-Za-z][0-9A-Za-z.]{0,40})?"
 # that start's rollback uses the copies, and outside a release trial (which the add-on never runs) nothing removes them:
 # full plaintext copies of the state and agent databases. They count as startup generations here (deleted after a
 # healthy start, cleanup D2), with the -wal/-shm a later reader leaves beside them. 2026.12.9 removed the capture again
-# (2026.12.10 to 2026.12.14 write no .convergence copies); the pattern stays for leftovers of a 2026.12.6 to 2026.12.8 start.
+# (2026.12.10 to 2026.12.16 write no .convergence copies); the pattern stays for leftovers of a 2026.12.6 to 2026.12.8 start.
 _OC_BUILD = _OC_VERSION + r"(?:-release-[0-9a-f]{7,40}-\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}(?:\.\d{1,3})?Z)?"
 STARTUP_GENERATION_RE = re.compile(r"[^/]{1,240}\.pre-(" + _OC_BUILD + r")(?:\.convergence)?(?:-wal|-shm|-journal)?")
 STARTUP_UPGRADE_LOG_RE = re.compile(r"state-upgrade-" + _OC_VERSION + r"\.log")  # in <state>/logs/
@@ -5579,7 +5579,7 @@ def single_chat_sender(cfg):
     return next(iter(found)) if len(found) == 1 else None
 
 
-# The doctor note and the commands.ownerAllowFrom authority as checked here: verified in 2026.11.13 to 2026.12.14.
+# The doctor note and the commands.ownerAllowFrom authority as checked here: verified in 2026.11.13 to 2026.12.16.
 # From 2026.12.11 (#214849): approving a CLI channel pairing no longer makes the sender the first command owner; only
 # `openclaw pairing approve <channel> <code> --owner` does, and only while no owner is configured. The WARN's
 # `openclaw config set commands.ownerAllowFrom` works on every version.
@@ -10514,6 +10514,103 @@ def _status_delegation():
         ([f"info: {delegation_dormant_text(dormant, openclaw_tool_denies(cfg), pkg['version'])}"] if dormant else [])
 
 
+# OpenClaw's own copies of openclaw.json beside it: the rotation of every config write (.bak, .bak.1 to .bak.4) and
+# the last config a gateway started with (.last-good). Up to 2026.12.14, `openclaw secrets apply` (the migration of
+# literal keys to SecretRefs) rotated the config with the literal keys into .bak; 2026.12.16 writes no backup during
+# that migration and only warns about older copies (openclaw/openclaw#217380, secrets/apply.ts warnAboutConfigCopies).
+CONFIG_BACKUP_SUFFIXES = (".bak", ".bak.1", ".bak.2", ".bak.3", ".bak.4", ".last-good")
+_ENV_TEMPLATE_RE = re.compile(r"\$\{[A-Z][A-Z0-9_]*\}")
+
+
+def _is_secret_ref(v):
+    """A SecretRef object ({source, provider, id}) or a string that is only an ${ENV_VAR} template."""
+    if isinstance(v, dict):
+        return isinstance(v.get("source"), str) and isinstance(v.get("id"), str) and "provider" in v
+    return isinstance(v, str) and bool(_ENV_TEMPLATE_RE.fullmatch(v.strip()))
+
+
+def _ref_paths(node, path=()):
+    """Every path in the live config whose value is a SecretRef or an ${ENV_VAR} template."""
+    if _is_secret_ref(node):
+        yield path
+    elif isinstance(node, dict):
+        for k, v in node.items():
+            yield from _ref_paths(v, path + (k,))
+    elif isinstance(node, list):
+        for i, v in enumerate(node):
+            yield from _ref_paths(v, path + (i,))
+
+
+def _at(node, path):
+    for k in path:
+        if isinstance(node, dict) and isinstance(k, str) and k in node:
+            node = node[k]
+        elif isinstance(node, list) and isinstance(k, int) and 0 <= k < len(node):
+            node = node[k]
+        else:
+            return None
+    return node
+
+
+def config_backup_secret_copies(gp):
+    """OpenClaw's config backups (CONFIG_BACKUP_SUFFIXES) that hold a literal value where the live openclaw.json
+    holds a SecretRef or an ${ENV_VAR} template: [(path, count, None)], or [(path, 0, reason)] for a backup that
+    cannot be read. Read-only; values are never returned. [] when the live config has no references or is
+    unreadable."""
+    cfg_path = Path(gp["CONFIG_PATH"])
+    try:
+        live = C.read_json_strict(cfg_path)
+    except (C.ConfigReadError, OSError, ValueError):
+        return []
+    refs = list(_ref_paths(live))
+    if not refs:
+        return []
+    out = []
+    for suf in CONFIG_BACKUP_SUFFIXES:
+        bak = cfg_path.with_name(cfg_path.name + suf)
+        try:
+            if not bak.is_file() or bak.is_symlink():
+                continue
+            if bak.stat().st_size > 16 * 1024 * 1024:
+                out.append((bak, 0, "larger than 16 MiB, not checked"))
+                continue
+            old = json.loads(bak.read_text(encoding="utf-8"))
+        except (OSError, ValueError, UnicodeDecodeError):
+            out.append((bak, 0, "not readable as JSON, check it yourself"))
+            continue
+        n = 0
+        for p in refs:
+            v = _at(old, p)
+            if (isinstance(v, str) and v.strip() and not _is_secret_ref(v)) or (isinstance(v, dict) and v
+                                                                              and not _is_secret_ref(v)):
+                n += 1
+        if n:
+            out.append((bak, n, None))
+    return out
+
+
+def _status_config_backups(gp):
+    try:
+        found = config_backup_secret_copies(gp)
+    except Exception as exc:  # noqa: BLE001  (status must never fail on this read-only check)
+        return [f"OpenClaw config backups: not checked ({type(exc).__name__})"]
+    if not found:
+        return []
+    hits = [(p, n) for p, n, why in found if why is None]
+    L = []
+    if hits:
+        L.append(f"OpenClaw config backups with keys in plain text: {len(hits)}: "
+                 + ", ".join(f"{printable(str(p))} ({n} value{'' if n == 1 else 's'})" for p, n in hits)
+                 + ": the live openclaw.json holds these values as SecretRefs or ${VAR}; OpenClaw's config "
+                 "rotation (.bak to .bak.4) or an earlier `openclaw secrets apply` left them (2026.12.16 no longer "
+                 "copies them during that migration but keeps older copies); the add-on does not delete them: "
+                 "delete them yourself once the live config works")
+    for p, _n, why in found:
+        if why is not None:
+            L.append(f"OpenClaw config backup {printable(str(p))}: {why}")
+    return L
+
+
 def status_lines():
     gp = gpaths()
     L = []
@@ -10594,6 +10691,7 @@ def status_lines():
     for a, st in archives:
         kind = "encrypted" if a.name.endswith(".age") else "PLAINTEXT: unencrypted secrets"
         L.append(f"  {printable(a)} ({C.human(st.st_size)}, {kind})")
+    L += _status_config_backups(gp)  # full6: openclaw/openclaw#217380
     caps = captures_root(gp)
     if caps.is_dir():
         L += _status_captures(gp, caps)
