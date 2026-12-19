@@ -333,7 +333,8 @@ class RuntimeCapsTests(TmpCase):
                  ("2026.12.1", self.AT_1201), ("2026.12.2", self.AT_1201), ("2026.12.3", self.AT_1201),
                  ("2026.12.4", self.AT_1201), ("2026.12.5", self.AT_1201),
                  ("2026.12.7", self.AT_1201), ("2026.12.8", self.AT_1201), ("2026.12.9-beta.1", self.AT_1209),
-                 ("2026.12.9", self.AT_1209), ("2026.12.10", self.AT_1209), ("2027.1.1", self.AT_1209)]
+                 ("2026.12.9", self.AT_1209), ("2026.12.10", self.AT_1209), ("2026.12.11", self.AT_1209), ("2026.12.14", self.AT_1209),
+                 ("2027.1.1", self.AT_1209)]
         for version, want in table:
             with self.subTest(version=version):
                 self.assertEqual(C.runtime_caps(version), want)
@@ -357,10 +358,11 @@ class RuntimeCapsTests(TmpCase):
                 self.assertLess(since[name], until)
                 self.assertTrue(C.runtime_caps("2026.12.8")[name])
                 self.assertFalse(C.runtime_caps("2026.12.9")[name])
-        # the caps the 2026.12.10 dist still has stay on
-        caps = C.runtime_caps("2026.12.10")
-        for name in ("cron_partition_binding", "cron_backup_premigration", "cron_owner_profiles", "release_launcher"):
-            self.assertTrue(caps[name], name)
+        # the caps the 2026.12.10 and 2026.12.14 dists still have stay on
+        for v in ("2026.12.10", "2026.12.14"):
+            caps = C.runtime_caps(v)
+            for name in ("cron_partition_binding", "cron_backup_premigration", "cron_owner_profiles", "release_launcher"):
+                self.assertTrue(caps[name], (v, name))
 
     def test_image_record_still_switches_on_past_an_until_bound(self):
         # a dist that still carries the refusal string (the record proves it) keeps the check
