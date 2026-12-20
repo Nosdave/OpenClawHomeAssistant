@@ -127,7 +127,7 @@ The Gateway Web UI (Control UI) is OpenClaw's main web interface. It opens in a 
 
 The reason is asset paths, not WebSockets — Ingress proxies WebSockets fine, which is how the embedded terminal works. Home Assistant serves add-on pages under a per-add-on prefix (`/api/hassio_ingress/<token>/`), while the Control UI emits its assets from the origin root unless `gateway.controlUi.basePath` matches that prefix exactly. Serving it under Ingress would therefore require pinning the gateway to that prefix, which would break direct LAN access at the same time.
 
-> **Depends on the bundled OpenClaw version.** This fork now ships **OpenClaw `2026.12.14`** (from `0.5.99-full5`; `0.5.99-full4` shipped `2026.12.10`; `0.5.99-full3` shipped `2026.12.5`; `0.5.99-full2` shipped `2026.12.4`; `0.5.99-full1` shipped `2026.12.3`; `0.5.94-full8` shipped `2026.11.13`; `0.5.94-full7` shipped `2026.11.11`; `0.5.94-full6` shipped `2026.11.4`; `0.5.94-full5` bundled `2026.11.3` but was not installed anywhere and must be skipped; `0.5.94-full1` to `0.5.94-full4` shipped `2026.10.4`, `0.5.93-full2` shipped `2026.7.35`):
+> **Depends on the bundled OpenClaw version.** This fork now ships **OpenClaw `2026.12.16`** (from `0.5.99-full6`; `0.5.99-full5` shipped `2026.12.14`; `0.5.99-full4` shipped `2026.12.10`; `0.5.99-full3` shipped `2026.12.5`; `0.5.99-full2` shipped `2026.12.4`; `0.5.99-full1` shipped `2026.12.3`; `0.5.94-full8` shipped `2026.11.13`; `0.5.94-full7` shipped `2026.11.11`; `0.5.94-full6` shipped `2026.11.4`; `0.5.94-full5` bundled `2026.11.3` but was not installed anywhere and must be skipped; `0.5.94-full1` to `0.5.94-full4` shipped `2026.10.4`, `0.5.93-full2` shipped `2026.7.35`):
 >
 > - **On `2026.7.x` (up to `0.5.93-full2`):** plain HTTP from the LAN is a non-secure browser context, WebCrypto is blocked, and OpenClaw rejects Control UI connections without device identity. **Use HTTPS** (`lan_https`, a reverse proxy or Tailscale Serve) or `http://127.0.0.1` on the host. The only built-in exception is `controlui_disable_device_auth: true` (default), which sets the break-glass `gateway.controlUi.dangerouslyDisableDeviceAuth` — token auth is still enforced, but over plain HTTP the token travels in clear text.
 > - **From OpenClaw `2026.8.2` on (current):** the Control UI no longer requires a secure context — device identity is signed with pure-JS Ed25519 on any origin. `dangerouslyDisableDeviceAuth` is retired (inert), so **every browser must be paired once**; see [Device pairing](#device-pairing-first-connection) below. HTTPS remains strongly recommended because a plaintext page exposes the gateway token.
@@ -1011,7 +1011,7 @@ stays refused).
 
 ### `openclaw database` copy and restore commands are refused
 
-OpenClaw 2026.11.10 and later (so the bundled 2026.12.14) have `openclaw database
+OpenClaw 2026.11.10 and later (so the bundled 2026.12.16) have `openclaw database
 migration-capture create|restore` and `openclaw database restore-session-dependencies`. The first writes a plaintext archive of
 the state, its database images and `openclaw.json`; `restore` unpacks one, and
 `restore-session-dependencies` rewrites the live state database. That is a copy with
@@ -1060,7 +1060,7 @@ migration is pending) runs the backup check, read-only, and names the rollback p
 
 `oc-upgrade check` only reads. It prints versions, database schema versions,
 leftovers from OpenClaw versions before June 2026, model wildcards, enabled official
-plugins the bundled OpenClaw does not load (a `WARN`; with the bundled 2026.12.14 `@openclaw/codex`
+plugins the bundled OpenClaw does not load (a `WARN`; with the bundled 2026.12.16 `@openclaw/codex`
 below 2026.11.5-beta.1) and free space — file names, sizes and versions only, never tokens. Exit codes: `0`
 nothing to note, `4` notes (items the next OpenClaw upgrade handles), `2`
 possible bridge case (an old database with data that was never imported — do not
@@ -1081,15 +1081,26 @@ and files from before July 2026 that 2026.9 still converted. The add-on therefor
 runs a **migration gate** once, before the first 2026.10 gateway start. Its log
 lines start with `[gate]` and are numbered `1/8` … `8/8`.
 
-**OpenClaw 2026.12.14 (this add-on version, `0.5.99-full5`).** The image now bundles OpenClaw 2026.12.14
-instead of 2026.12.10 (`0.5.99-full4`; 2026.12.11, which this version was first prepared with,
+**OpenClaw 2026.12.16 (this add-on version, `0.5.99-full6`).** The image now bundles OpenClaw 2026.12.16
+instead of 2026.12.14 (`0.5.99-full5`; 2026.12.15 was skipped). 2026.12.15 adds the agent schema
+step 48 (tables for trajectory archives) and 2026.12.16 keeps it: agent 47 → 48, state stays 42.
+The agent databases themselves would still be readable for 2026.12.14 (the migration keeps the
+minimum reader recorded in them, at most 45), but the gate of `0.5.99-full5` stops with the HOLD
+`newer-state` on them, and OpenClaw 2026.12.14 also refuses to start its gateway on a config last
+written by 2026.12.16, so this update is one-way: the only way back is the encrypted Home
+Assistant backup you make right before it. The gate runs its short form once (mode `bump`). New in the add-on: `oc-upgrade status` lists old
+OpenClaw config backups that still hold keys in plain text (it deletes nothing). Update from
+`0.5.99-full5` with the runbook in [OpenClaw 2026.12.16](#openclaw-20261216-0599-full6); from
+`0.5.99-full4` (also on schemas 42/47) the same runbook applies with that version in steps 1,
+3 and 5.
+
+`0.5.99-full5` bundled OpenClaw 2026.12.14
+instead of 2026.12.10 (`0.5.99-full4`; 2026.12.11, which that version was first prepared with,
 and 2026.12.12 and 2026.12.13 were skipped), with the same database schemas (state 42, agent 47):
-from `0.5.99-full4` nothing changes one-way. The gate runs its short form once (mode `bump`), as for
-every update on the 2026.12 line. New by default since OpenClaw 2026.12.12: idle compaction of
-large sessions (it cannot write `MEMORY.md` or `USER.md`). Update from `0.5.99-full4` with the
-runbook in [OpenClaw 2026.12.14](#openclaw-20261214-0599-full5); from `0.5.99-full3`, `0.5.99-full2` or
-`0.5.99-full1` the runbook in [OpenClaw 2026.12.10](#openclaw-20261210-0599-full4) applies
-unchanged (the databases change one-way there) and ends on 2026.12.14.
+from `0.5.99-full4` nothing changed one-way. New by default since OpenClaw 2026.12.12: idle
+compaction of large sessions (it cannot write `MEMORY.md` or `USER.md`). From `0.5.99-full3`,
+`0.5.99-full2` or `0.5.99-full1` the runbook in [OpenClaw 2026.12.10](#openclaw-20261210-0599-full4)
+applies unchanged (the databases change one-way there) and now ends on 2026.12.16 (schemas 42/48).
 
 `0.5.99-full4` bundled OpenClaw 2026.12.10
 instead of 2026.12.5 (`0.5.99-full3`; 2026.12.6 to 2026.12.9 were skipped). 2026.12.6 and 2026.12.9 changed the
@@ -1104,7 +1115,7 @@ their account like a chat turn (details in the section linked below). Update fro
 `0.5.99-full3`, `0.5.99-full2` or `0.5.99-full1` with the runbook in
 [OpenClaw 2026.12.10](#openclaw-20261210-0599-full4). From `0.5.94-full8` and earlier, the
 change of release line that `0.5.99-full1` made applies unchanged, and the runbooks below now
-end on 2026.12.14 (with the schemas 42/47).
+end on 2026.12.16 (with the schemas 42/48).
 
 `0.5.99-full3` bundled OpenClaw 2026.12.5 instead of 2026.12.4 (`0.5.99-full2`), with the same
 database schemas (state 41, agent 43).
@@ -1131,7 +1142,7 @@ and rejects ambiguous capability-scoped gateway request paths itself
 (openclaw/openclaw#190863). The behaviour changes and the gate's new checks are in
 [OpenClaw 2026.12.3](#openclaw-2026123-0599-full1). Update from `0.5.94-full8` or
 `0.5.94-full7` with the first runbook below; `0.5.94-full6` and `0.5.94-full1` …
-`0.5.94-full4` update straight to the current version (`0.5.99-full5`) with theirs; never install `0.5.94-full5`
+`0.5.94-full4` update straight to the current version (`0.5.99-full6`) with theirs; never install `0.5.94-full5`
 (OpenClaw 2026.11.3, affected by the advisory). The version number follows the upstream
 wrapper's numbering again (`0.5.99`), so it jumps from `0.5.94-full8` to `0.5.99-full1`.
 
@@ -1189,10 +1200,10 @@ writes no archive of its own, and the add-on keeps no copy of the state outside 
 Home Assistant backup system.
 
 **Runbook from `0.5.94-full8` (OpenClaw 2026.11.13) to `0.5.99-full1` or later (OpenClaw
-2026.12.3 or later).** The add-on store now offers `0.5.99-full5` (OpenClaw 2026.12.14); the
-steps are the same, and the gate's lines name 2026.12.14. The gate runs its shorter form (mode `bump`: precheck with the backup check,
+2026.12.3 or later).** The add-on store now offers `0.5.99-full6` (OpenClaw 2026.12.16); the
+steps are the same, and the gate's lines name 2026.12.16. The gate runs its shorter form (mode `bump`: precheck with the backup check,
 cleanup, doctor twice, postconditions), and the databases change one-way (state 40 → 41,
-agent 42 → 43; to `0.5.99-full4` or `0.5.99-full5`: state 40 → 42, agent 42 → 47). Read "From 2026.11.13 to 2026.12.3" in
+agent 42 → 43; to `0.5.99-full4` or `0.5.99-full5`: state 40 → 42, agent 42 → 47; to `0.5.99-full6`: state 40 → 42, agent 42 → 48). Read "From 2026.11.13 to 2026.12.3" in
 [OpenClaw 2026.12.3](#openclaw-2026123-0599-full1) first. An installation on `0.5.94-full7`
 (OpenClaw 2026.11.11, the same schemas) follows the same steps with `0.5.94-full7` in
 steps 1 and 3, and also reads "From 2026.11.11 to 2026.11.13" there.
@@ -1210,20 +1221,20 @@ steps 1 and 3, and also reads "From 2026.11.11 to 2026.11.13" there.
    this add-on is enough. Keep it: OpenClaw 2026.11.13 cannot open the migrated state, so
    restoring this backup is the only rollback
    ([Safe rollback](#safe-rollback-after-an-openclaw-database-upgrade)).
-4. Check that the add-on store offers `0.5.99-full5` (reload the store; the number jumps
+4. Check that the add-on store offers `0.5.99-full6` (reload the store; the number jumps
    from `0.5.94-full8`), then update with the add-on still stopped, start it and leave the
    log open (step 4 below).
 5. The precheck line names `HA backup ok ('<name>', … old, encrypted, add-on
    0.5.94-full8)`. Possible new precheck lines: `WARN [gate] 1/8 model selection: N agent(s)
-   have no primary model configured …` and `1/8 info: OpenClaw 2026.12.14 turns on what this
+   have no primary model configured …` and `1/8 info: OpenClaw 2026.12.16 turns on what this
    config does not set: …`; neither stops the migration. The doctor pass lines count the
    copies doctor saved (`… full pre-migration SQLite copy by doctor …`); they are deleted
    with the run. The postconditions line names `no gateway-start upgrade pending`. The end
    of the run can repeat doctor's notes on automations (`doctor paused automation <id> …`,
    a `WARN`; `doctor saved the creator's profile as the owner of N automation(s) …`).
-   Success ends with `[gate] done: MIGRATED 2026.12.14 …`; then the add-on brings the
-   official plugins to 2026.12.14 (`INFO: Official plugins match OpenClaw 2026.12.14: …`,
-   `INFO: Brave web-search plugin ensured (@2026.12.14).`) and the gateway starts.
+   Success ends with `[gate] done: MIGRATED 2026.12.16 …`; then the add-on brings the
+   official plugins to 2026.12.16 (`INFO: Official plugins match OpenClaw 2026.12.16: …`,
+   `INFO: Brave web-search plugin ensured (@2026.12.16).`) and the gateway starts.
 6. If the gate holds: a hard code needs its fix; an acceptable code only after you have
    read its reason (`oc-upgrade status`). `pc-startup-upgrade` and the `startup-upgrade-*`
    codes: see
@@ -1244,11 +1255,11 @@ steps 1 and 3, and also reads "From 2026.11.11 to 2026.11.13" there.
 
 **Runbook from `0.5.94-full6` (OpenClaw 2026.11.4) to `0.5.99-full1` or later (OpenClaw
 2026.12.3 or later).** The gate runs its shorter update form (mode `bump`); the databases change
-one-way (state 22 → 41, agent 27 → 43; to `0.5.99-full4` or `0.5.99-full5`: 22 → 42, 27 → 47). Steps 2–4 and 9 follow steps 2–4 and 6 of the
+one-way (state 22 → 41, agent 27 → 43; to `0.5.99-full4` or `0.5.99-full5`: 22 → 42, 27 → 47; to `0.5.99-full6`: 22 → 42, 27 → 48). Steps 2–4 and 9 follow steps 2–4 and 6 of the
 runbook from `0.5.93-full2` below. Read all of [OpenClaw 2026.12.3](#openclaw-2026123-0599-full1) first: it lists
 what changes for you across both release lines and which defaults the add-on leaves as
 OpenClaw sets them. This path was rehearsed with OpenClaw 2026.11.11 and 2026.11.13 as the
-target, not with 2026.12.2 to 2026.12.14: the log lines below are from those rehearsals, with
+target, not with 2026.12.2 to 2026.12.16: the log lines below are from those rehearsals, with
 the version replaced. Steps 5, 7 and 8 of the runbook above apply as well.
 
 1. On `0.5.94-full6`: `oc-upgrade check` → exit code `0` or `4`, and
@@ -1260,11 +1271,11 @@ the version replaced. Steps 5, 7 and 8 of the runbook above apply as well.
 3. Stop the add-on and create the encrypted Home Assistant backup (step 3 below), holding
    `0.5.94-full6`; a partial backup with only this add-on is enough. Keep it: it is the
    only rollback.
-4. Check that the add-on store offers `0.5.99-full5` (reload the store), then update with
+4. Check that the add-on store offers `0.5.99-full6` (reload the store), then update with
    the add-on still stopped, start it and leave the log open (step 4 below).
 5. The precheck line names `HA backup ok ('<name>', … old, encrypted, add-on
    0.5.94-full6)`. Possible precheck lines: `1/8 info: heartbeat (…): OpenClaw
-   2026.12.14 retires the heartbeat settings; …` (doctor turns them into cron jobs), and a
+   2026.12.16 retires the heartbeat settings; …` (doctor turns them into cron jobs), and a
    `WARN` that ends `… the gate then holds with doctor-cron-partition …` if the default cron
    store cannot be recorded automatically
    ([Default cron partition](#default-cron-partition)), and `WARN [gate] 1/8 model providers: …`
@@ -1276,11 +1287,11 @@ the version replaced. Steps 5, 7 and 8 of the runbook above apply as well.
    line can also say `… doctor finished, but a handle kept it running, so it stopped itself
    with SIGTERM 10 s later (rc -15, OpenClaw's settled-exit watchdog); its outro says exit 0`:
    information, the run goes on. The postconditions line names `no gateway-start upgrade
-   pending`. Success ends with `[gate] done: MIGRATED 2026.12.14 …`, then the gateway starts;
+   pending`. Success ends with `[gate] done: MIGRATED 2026.12.16 …`, then the gateway starts;
    the plugin step brings `@openclaw/codex`, `@openclaw/acpx` and the Brave plugin to
-   2026.12.14 (`INFO: Official plugins match OpenClaw 2026.12.14: @openclaw/acpx …,
-   @openclaw/codex …` and `INFO: Brave web-search plugin ensured (@2026.12.14).`).
-   2026.12.14 does not load the Codex plugin of 2026.11.4 (minimum 2026.11.5-beta.1). The
+   2026.12.16 (`INFO: Official plugins match OpenClaw 2026.12.16: @openclaw/acpx …,
+   @openclaw/codex …` and `INFO: Brave web-search plugin ensured (@2026.12.16).`).
+   2026.12.16 does not load the Codex plugin of 2026.11.4 (minimum 2026.11.5-beta.1). The
    gate's doctor updates it; if it cannot (npm unreachable, or `no-network` accepted), the
    gate holds before the gateway starts, with `doctor-plugin-load` or, when doctor only
    defers Codex's data upgrade, with `doctor-warnings` at the last pass: make the npm registry
@@ -1323,12 +1334,12 @@ the version replaced. Steps 5, 7 and 8 of the runbook above apply as well.
 **Runbook from `0.5.94-full1` … `0.5.94-full4` (OpenClaw 2026.10.4) to `0.5.99-full1`
 or later (OpenClaw 2026.12.3 or later).** Skip `0.5.94-full5`; no version is needed in between. The
 gate runs its shorter update form (mode `bump`); the databases change one-way (state 20 →
-41, agent 24 → 43; to `0.5.99-full4` or `0.5.99-full5`: 20 → 42, 24 → 47). Steps 2–4 and 6 are those of the runbook from `0.5.93-full2` below.
+41, agent 24 → 43; to `0.5.99-full4` or `0.5.99-full5`: 20 → 42, 24 → 47; to `0.5.99-full6`: 20 → 42, 24 → 48). Steps 2–4 and 6 are those of the runbook from `0.5.93-full2` below.
 Read [OpenClaw 2026.12.3](#openclaw-2026123-0599-full1) too. This path was rehearsed with
 OpenClaw 2026.11.4 as the target (`0.5.94-full6`), not with the 2026.12 line; the steps of the two
 runbooks above for the later lines apply as well. An installation that runs
 `0.5.94-full5` (OpenClaw 2026.11.3) updates with the same steps. The gate's backup check
-refuses only a backup that already holds `0.5.99-full5` and accepts any other version
+refuses only a backup that already holds `0.5.99-full6` and accepts any other version
 inside `gate_backup_max_age_hours`, so create the backup on the version you run right
 before the update and check that the precheck line names it.
 
@@ -1352,7 +1363,7 @@ before the update and check that the precheck line names it.
    models.providers.<p>.auth = "api-key" …`, and the gate writes it before doctor pass 1
    (`[gate] 4/8 config fixup: …`; see
    [Cron jobs without a recorded inference account](#cron-jobs-without-a-recorded-inference-account-openclaw-20261010)).
-   Success ends with `[gate] done: MIGRATED 2026.12.14 …`, then the gateway starts. Read
+   Success ends with `[gate] done: MIGRATED 2026.12.16 …`, then the gateway starts. Read
    the `WARN` lines of the run (for example cron jobs that stop at a fallback, Skill
    Workshop proposals, agents whose memory search loses the shared credentials, a
    standing approval of delegated changes) and its
@@ -1372,7 +1383,7 @@ before the update and check that the precheck line names it.
    it is the rollback ([Safe rollback](#safe-rollback-after-an-openclaw-database-upgrade)).
 
 **Coming from `0.5.94-full1`, `0.5.94-full2` or `0.5.94-full3`.** Follow the runbook
-above: the update to `0.5.99-full5` changes the OpenClaw version (2026.10.4 → 2026.12.14), so the gate
+above: the update to `0.5.99-full6` changes the OpenClaw version (2026.10.4 → 2026.12.16), so the gate
 runs, with the backup check (step 3). There is nothing to set: the archive options of
 0.5.94-full2 no longer exist (the Supervisor ignores a stored value with a warning).
 The add-on deletes what these versions left, each `gate_cleanup_hours` after its own
@@ -1391,7 +1402,7 @@ add-on in **Settings → System → Backups** (the gate names up to three in a `
 its next run and counts the rest).
 
 **Runbook from `0.5.93-full2` (OpenClaw 2026.7.35)** to `0.5.94-full3` or later (the full
-migration gate; to `0.5.99-full5` it ends with `MIGRATED 2026.12.14`; not rehearsed with
+migration gate; to `0.5.99-full6` it ends with `MIGRATED 2026.12.16`; not rehearsed with
 the 2026.12 line)
 
 1. On `0.5.93-full2`: `oc-upgrade check` → exit code `0` or `4`, and
@@ -1430,7 +1441,7 @@ the 2026.12 line)
    `HA backup ok ('<name>', … old, encrypted, add-on 0.5.93-full2)`. Success ends with
    `[gate] done: MIGRATED <bundled OpenClaw version> …` (2026.10.4 up to `0.5.94-full4`,
    2026.11.3 in `0.5.94-full5`, 2026.11.4 in `0.5.94-full6`, 2026.11.11 in `0.5.94-full7`,
-   2026.11.13 in `0.5.94-full8`, 2026.12.3 in `0.5.99-full1`, 2026.12.4 in `0.5.99-full2`, 2026.12.5 in `0.5.99-full3`, 2026.12.10 in `0.5.99-full4`, 2026.12.14 from `0.5.99-full5`),
+   2026.11.13 in `0.5.94-full8`, 2026.12.3 in `0.5.99-full1`, 2026.12.4 in `0.5.99-full2`, 2026.12.5 in `0.5.99-full3`, 2026.12.10 in `0.5.99-full4`, 2026.12.14 in `0.5.99-full5`, 2026.12.16 from `0.5.99-full6`),
    then the gateway starts.
    Pair each browser once (`openclaw devices list`, `openclaw devices approve <id>`),
    then test Telegram, your models, MCP and cron jobs.
@@ -1457,7 +1468,7 @@ the 2026.12 line)
 | 7 postconditions | Schema versions (with OpenClaw 2026.10.10+ the stores OpenClaw keeps from deleted agents that are not configured are listed, not required: the gateway does not open them), `config validate`, `doctor --lint`, no legacy refs, runtime of migrated refs, `models status`, sessions. With 2026.10.10+ also: the migrated cron jobs are read again for the cron report, and a `WARN` if doctor kept the Skill Workshop proposal storage. With 2026.11.5+ the default cron partition: cron paused holds with the acceptable code `pc-cron-partition` ([below](#default-cron-partition)). With 2026.11.10+ nothing may be left that the first gateway start would upgrade itself (by copy and swap up to 2026.11.13, on the live files from 2026.12; hard `pc-startup-upgrade`, [below](#state-upgrade-at-gateway-start-openclaw-20261110-and-later)). |
 | 8 pins | Keeps 2026.7 defaults where you have not set the key (see the 0.5.94-full1 changelog), recorded in `/config/.openclaw-upgrade/gate/pins-ledger.json` and never re-applied (`skills.workshop.approvalPolicy` only with OpenClaw versions that still have Skill Workshop proposals, before 2026.10.10; `agents.defaults.heartbeat.agentId` and `.target` only before 2026.11.5, which retires the heartbeat settings; from 2026.11.10, whose schema refuses `skills.workshop`, the Skill Workshop mode pin is written as `plugins.entries.skill-workshop.config.autonomous.mode` with `meta.migrations.skillWorkshopPlugin`, and skipped while doctor still has an older Workshop setting to move). |
 
-Later OpenClaw updates (for example 2026.12.10 → 2026.12.14, the update to `0.5.99-full5`)
+Later OpenClaw updates (for example 2026.12.14 → 2026.12.16, the update to `0.5.99-full6`)
 run the same gate in a shorter form: precheck with the backup check, cleanup, doctor twice,
 postconditions; no pre-migration and no pins. Create the encrypted Home Assistant
 backup right before each of these updates (runbook step 3). Doctor updates the enabled
@@ -1488,7 +1499,7 @@ restart notifications, the JSON plugin install index, sandbox registries,
 (no HOLD, no quarantine; an `info` line in the precheck and `2/8 leave …` in the cleanup)
 and moves the ACP replay ledger, the restart sentinel and the sandbox registries to its
 quarantine without a HOLD, since doctor would only archive them
-(`1/8 info: OpenClaw 2026.12.14 would only archive it, goes to quarantine: …`). The other
+(`1/8 info: OpenClaw 2026.12.16 would only archive it, goes to quarantine: …`). The other
 rows of the table stay as they are. Pre-June iMessage, Active Memory, Nostr and Teams JSON
 files are not imported (doctor keeps them and points to an intermediate OpenClaw,
 2026.9.5), and session records that need the retired `room` conversion are refused.
@@ -1560,8 +1571,8 @@ them.
 
 #### HOLD codes added for the OpenClaw 2026.10.10 line
 
-These codes came with the move to the OpenClaw 2026.10.10 line (`0.5.99-full5` bundles
-2026.12.14; `orphan-agent-db` existed before, its text is new; the codes of 2026.11.5 to
+These codes came with the move to the OpenClaw 2026.10.10 line (`0.5.99-full6` bundles
+2026.12.16; `orphan-agent-db` existed before, its text is new; the codes of 2026.11.5 to
 2026.12.3 are in [HOLD codes added for OpenClaw 2026.11.5 to 2026.12.3](#hold-codes-added-for-openclaw-2026115-to-2026123)). They hold before doctor changes
 anything: `skill-workshop-export-failed` right before doctor pass 1, the others in the
 precheck. Only `doctor-retired-warning` and `doctor-blocked` come after a doctor pass
@@ -1577,7 +1588,7 @@ database of every agent folder it finds under `/config/.openclaw/agents/`, also 
 that are neither configured nor registered, one-way, unless its deletion history holds
 the store back; the gateway opens only the configured agents' databases (OpenClaw
 2026.11.10 to 2026.11.13 also open the others read-only at each start, to see whether their
-own state upgrade has work; the bundled 2026.12.14 migrates the ones below its schema
+own state upgrade has work; the bundled 2026.12.16 migrates the ones below its schema
 itself at a start). A store that
 records another agent as its owner (for example a copied agent folder) is not migrated:
 if it is a byte-identical copy of that agent's database (with its `-wal`/`-shm` files
@@ -1633,7 +1644,7 @@ OpenClaw 2026.10.10 and later no longer have Skill Workshop proposals. Its docto
 only the current draft of each pending or quarantined proposal, as files in the owner
 agent's Workshop archive
 (`/config/.openclaw/agents/<agent>/agent/workshop-skills/.archive/.retired-proposals/<id>/`;
-from OpenClaw 2026.11.5, so with the bundled 2026.12.14, in `workshop-skills/.drafts/`, where
+from OpenClaw 2026.11.5, so with the bundled 2026.12.16, in `workshop-skills/.drafts/`, where
 doctor also moves the drafts an earlier doctor exported; `/learn drafts` lists them),
 and drops everything else: applied, rejected and stale proposals, older draft versions,
 the proposal history, undo records and collection reviews. It also removes
@@ -1684,7 +1695,7 @@ behaviour pin for `approvalPolicy` is not written on these versions). With OpenC
 
 #### Cron jobs without a recorded inference account (OpenClaw 2026.10.10+)
 
-**From OpenClaw 2026.12.9, so with the bundled 2026.12.14, this section no longer applies.**
+**From OpenClaw 2026.12.9, so with the bundled 2026.12.16, this section no longer applies.**
 2026.12.9 removed the recorded inference accounts: a job without one is not refused, it
 chooses its account like a chat turn, and the gate's fixup, warnings and doctor lines below do
 not appear (the gate prints one `info` line instead; see
@@ -2087,10 +2098,10 @@ after the migration gate (if one runs) and before the gateway starts, never duri
   `WARN`, and the next start tries again: restart the add-on (`openclaw plugins update
   <package>@<version>` by hand is refused while the gateway runs, with OpenClaw 2026.11.4 as
   with 2026.12.3: the command needs the state to itself). OpenClaw 2026.10.10 to 2026.11.4 still load `@openclaw/codex` from
-  2026.9.7 on. The bundled 2026.12.14 loads it only from 2026.11.5-beta.1 on, or at exactly
+  2026.9.7 on. The bundled 2026.12.16 loads it only from 2026.11.5-beta.1 on, or at exactly
   its own version (openclaw/openclaw#192760), so the Codex plugin of `0.5.94-full6`
   (2026.11.4) is unavailable until it is updated. The `WARN` then says so (`… OpenClaw
-  2026.12.14 does not load it below 2026.11.5-beta.1, so it is unavailable until it is
+  2026.12.16 does not load it below 2026.11.5-beta.1, so it is unavailable until it is
   updated …`), and so does an extra `WARN` when the registry did not answer.
   `@openclaw/acpx` and the Brave plugin have no such minimum.
   Each update may take 5 minutes, and none starts more than 10 minutes into the step
@@ -2100,7 +2111,7 @@ after the migration gate (if one runs) and before the gateway starts, never duri
 The precheck of a gate run lists the installed official plugins (`1/8 info: official
 plugins: …`). `oc-upgrade check` warns about an enabled official plugin below the minimum
 the bundled OpenClaw loads (`WARN: @openclaw/codex 2026.11.4 is below the minimum version
-OpenClaw 2026.12.14 loads (2026.11.5-beta.1), so the plugin is unavailable until it is
+OpenClaw 2026.12.16 loads (2026.11.5-beta.1), so the plugin is unavailable until it is
 updated; …`, exit code 4): before the migration the gate's doctor and the plugin step
 after it update it; after the migration the line says to restart the add-on, whose plugin update step runs before the gateway. Enabled and disabled follow OpenClaw's own rules: a plugin is disabled by
 `plugins.entries.<id>.enabled: false`, and also by `plugins.enabled: false`, by
@@ -2140,6 +2151,181 @@ What OpenClaw leaves beside the plugins, the add-on reports and never deletes:
   capture itself once no plugin install refers to it (at gateway start and in `doctor
   --fix`). The add-on does not delete it and does not leave it out of backups: OpenClaw
   does not rebuild a capture its install records still refer to, so a restore needs it.
+
+#### OpenClaw 2026.12.16 (`0.5.99-full6`)
+
+`0.5.99-full6` bundles OpenClaw 2026.12.16 instead of 2026.12.14 (`0.5.99-full5`, released
+2026-12-18). 2026.12.15 (published 2026-12-18) was skipped; 2026.12.16 (published 2026-12-19)
+builds on it. Unlike the last update this one changes a database schema one-way: 2026.12.15
+adds the agent schema step 48 (the tables `trajectory_archive_runs` and
+`trajectory_archive_state` for the new run-history archive, an optional index and session
+columns where missing), and 2026.12.16 keeps it; the state schema stays 42. The step only adds
+tables and columns and keeps the minimum reader recorded in the database (45 at most), so OpenClaw 2026.12.14 could still read a
+migrated agent database. The add-on's gate in `0.5.99-full5` does not let it: it compares the
+schema with the one the bundled OpenClaw targets (47) and stops with the HOLD `newer-state`
+(hard, no retry) before OpenClaw starts. OpenClaw 2026.12.14 itself also refuses to start its
+gateway on a config that 2026.12.16 wrote (`Refusing to run gateway state preparation because
+this OpenClaw binary (2026.12.14) is older than the config last written by OpenClaw
+2026.12.16.`; both seen in the rehearsal below). The update is therefore one-way, and
+the encrypted Home Assistant backup is the only way back, as it was for `0.5.99-full4`. The
+start script, the wrapper and the options are those of `0.5.99-full5`; the gate reads its
+targets from the package (`openclaw.schemaVersions`: state 42, agent 48) and needs no other
+change for the step. New in the add-on: `oc-upgrade status` lists OpenClaw config backups that
+still hold keys in plain text (below). Node: 2026.12.16 adds a security floor (Node 24.24.0 or
+26.15.1, the Node security releases of December 2026); below it every OpenClaw command prints
+`openclaw: SECURITY WARNING: …`. The image's build check now requires it. The official plugins
+follow to 2026.12.16 as before; `@openclaw/acpx` pins the acpx library 0.26.0 from 2026.12.15
+(0.21.1 before), so the image's global `acpx` CLI moves to 0.26.0, and `@openclaw/codex` brings
+the Codex app-server 0.179.0 (0.178.0 before), which the image does not pin. The version number
+stays `0.5.99`, the upstream wrapper's newest version; `-full6` counts this fork's sixth release
+on it.
+
+**What the update does.** From `0.5.99-full5` (and from `0.5.99-full4`, also on schemas 42/47)
+the gate runs its short form once (mode `bump`: precheck with the backup check, cleanup, doctor
+twice, postconditions), and the agent databases change one-way (47 → 48; the state stays 42).
+The precheck refuses to start without an encrypted Home Assistant backup that holds the
+version you update from and is younger than `gate_backup_max_age_hours` (24 hours by default).
+Doctor saves plaintext pre-migration copies (a full copy of the state database and
+table-scoped copies of the agent databases: `… pre-migration SQLite copies by doctor …` in the
+doctor pass line); the gate records them and deletes them after
+`gate_cleanup_hours` (48 hours by default; `oc-upgrade cleanup` shows when). The add-on then
+brings the official plugins to 2026.12.16. After the migration the image of `0.5.99-full5` or
+older stops with the HOLD `newer-state`: roll back only by restoring the backup
+([Safe rollback](#safe-rollback-after-an-openclaw-database-upgrade)); do not try to accept the
+HOLD. From `0.5.99-full3`, `0.5.99-full2` or `0.5.99-full1` the runbook in
+[OpenClaw 2026.12.10](#openclaw-20261210-0599-full4) applies unchanged and now ends on
+2026.12.16 (schemas 42/48). From `0.5.94-full8` and earlier, the change of release line
+described in [OpenClaw 2026.12.3](#openclaw-2026123-0599-full1) applies unchanged. Never install
+`0.5.94-full5`.
+
+Where this documentation describes the behaviour of 2026.12.14 (read in source or seen in a
+rehearsal), it was not checked again with 2026.12.16 unless the list below says so. The
+commands and options the add-on uses, the environment variables it sets or removes, the
+doctor lines and config migrations the gate reads, the cron behaviour for automations without
+a recorded inference account, the strings behind the gate's version table and the
+configuration keys the gate checks are unchanged; OpenClaw's updater still answers
+`host-managed` for the image's install record. Neither version has a section for breaking
+changes in its changelog, and no configuration key is renamed.
+
+**Config backups with keys in plain text (new in `oc-upgrade status`).** OpenClaw keeps
+copies of `openclaw.json` next to it (`openclaw.json.bak`, `.bak.1` … `.bak.4` from its config
+rotation, and `.last-good`). Up to 2026.12.14 `openclaw secrets apply`, which moves keys from
+the config into SecretRefs, also left such copies with the keys it had just moved. 2026.12.16
+writes no config backup during that migration and warns about older copies that still hold
+those keys (openclaw/openclaw#217380), but it does not delete them. `oc-upgrade status` now
+compares these six files with the live config and lists those that hold, as plain text, a
+value the live config keeps as a SecretRef or `${VAR}`:
+`OpenClaw config backups with keys in plain text: 1: /config/.openclaw/openclaw.json.bak.2
+(2 values): …`. It never prints a value, reads nothing else and deletes nothing: the files
+are OpenClaw's, and the newest can be what takes you back after a bad config change. A file it
+cannot parse is listed with `not readable as JSON, check it yourself`. Once the live config
+works, delete the listed files yourself (`rm /config/.openclaw/openclaw.json.bak.2` in the
+terminal) and rotate a key that may have left the system in one. They are part of the
+encrypted Home Assistant backup like the rest of `/config`.
+
+**Changes to watch in 2026.12.15 and 2026.12.16.**
+
+- **Delegation (2026.12.15, openclaw/openclaw#218777, #218452):** you can authorise a trusted
+  agent to start independent worker chats on your behalf, and selected workers may use their
+  own tool limits instead of the requester's allowlist. It is off until you authorise an
+  agent; the add-on authorises none.
+- **Scheduled agents and retries:** an automation's agent job can retry once after a gateway
+  restart (2026.12.15, #217118), and from 2026.12.16 it skips automatic retries when the failed
+  or interrupted run reports that it may already have made changes (#226429). A job that
+  reports nothing can still run a second time after a restart. Recovered runs no longer send
+  false failure alerts, and saving a schedule no longer adds triggers (2026.12.16).
+- **Approvals:** saved command approvals apply only in the working directory they were
+  approved in (#223960): an approval saved for one directory asks again elsewhere. Approval
+  prompts show the complete operation (2026.12.15, #214798).
+- **Security fixes** (no new advisory; see [SECURITY.md](SECURITY.md)): sensitive browser form
+  values stay out of snapshots (#222600), host attachments stay out of shared project folders
+  (#222700), `openclaw security audit --fix` repairs nested open group policies and agent
+  storage permissions (#217969), deleting an agent by display name can no longer remove
+  another agent (#223507), `memory forget --session` no longer deletes unrelated notes below a
+  session (#226159), and chained CLI wake-ups keep the original prompt restrictions (#222842).
+- **Gateway and chats:** after a gateway restart, chats pick up results of subagents that
+  already finished and OpenClaw recognises finished work instead of replying twice; long chats
+  keep your requests when OpenClaw shortens them; queued web chat messages no longer stick or
+  send twice; large checkpoints no longer stall the gateway.
+- **Run history (2026.12.15):** a storage budget for trajectories and an archive of completed
+  trajectories before retention trims them (the tables of agent schema 48); administrators can
+  purge a single session without an archive.
+- **Unchanged:** the four problems the add-on patches (below); the OAuth refresh rules; the
+  immediate fallback when a local model server refuses the connection (#212287) still covers
+  only the provider `ollama`
+  ([Known limits](#known-limits-with-openclaw-20261010-to-2026123)).
+
+**Patch set.** `oc-patches/2026.12.16/` has the same four patches as the set for 2026.12.14:
+`memory-search-half-life`, `telegram-voice-text-first`, `telegram-fetch-fresh-audio` and
+`telegram-reply-self-audio`. None of the four is fixed upstream, and all four modules are
+byte-identical to 2026.12.14 apart from chunk names, so the edits are the same. The module with
+openclaw/openclaw#190863 (`dist/plugin-node-capability-Bm6dJr_K.mjs`) is byte-identical to
+2026.12.14, so there is still no gateway path patch. Details are in
+[Patches to OpenClaw's files](#patches-to-openclaws-files).
+
+**Rehearsal.**
+
+Sandbox run of the update from a state of `0.5.99-full5` with synthetic data: the gate ended
+with `[gate] done: MIGRATED 2026.12.16` after 5m01s (mode `bump` with the encrypted-backup check;
+both agent databases 47 → 48, the state stays 42; doctor passes of 2m55s and 50s, both exit 0,
+the second without a config change). Doctor's first pass saved one full plaintext copy of the
+state database (`state/openclaw.sqlite.pre-startup-migration-<uuid>.bak`) and table-scoped
+copies of the two agent databases (`….scoped.bak`, 7.7 MiB together); the gate recorded them
+with its own config copies and doctor's capture, and `oc-upgrade status` lists them for deletion
+48 hours after the run. The second start needed no gate (`no gate (migrated …)`, state 42, both
+agents 48). The precheck printed once `1/8 info: 13 enabled automation(s) have no recorded
+inference account: …`, no refusal, fixup or account-plan line; the command owner check warned,
+as expected for the synthetic config. Right after the gate the add-on brought `@openclaw/acpx`,
+`@openclaw/codex` and the Brave plugin to 2026.12.16. The gateway was ready after 37 seconds at
+the first start (with network) and 27 at the second, without a `Migrated … in place` line and
+without a new plaintext copy; of five manual cron runs four ended with `ok` and one was deferred
+because its agent was still busy (`Automation deferred while its agent is busy`), as with
+2026.12.14. No gateway start wrote a memory file or a memory provenance line. The config backup
+check printed nothing on the synthetic state, whose live config holds its keys in plain text; on
+a copy whose live config held two keys as `${VAR}` it listed all six backups with 2 values each
+and printed no value. On a copy of the migrated state the image of `0.5.99-full5` stopped before
+OpenClaw (`agent schema 48 > 47`, `openclaw.json was last written by OpenClaw 2026.12.16, but
+this image ships 2026.12.14`, the HOLD `newer-state`), and OpenClaw 2026.12.14 started directly
+refused its gateway (`Refusing to run gateway state preparation because this OpenClaw binary
+(2026.12.14) is older than the config last written by OpenClaw 2026.12.16.`). Harnesses on the
+patched dist 31/31; the unpatched dist fails 4 of the 7 reply cases.
+
+**Runbook from `0.5.99-full5` (OpenClaw 2026.12.14) to `0.5.99-full6` (OpenClaw
+2026.12.16).** The gate runs its short form (mode `bump`); the agent databases change one-way
+(47 → 48). From `0.5.99-full4` the steps are the same with that version in steps 1, 3 and 5.
+Steps 2–4 and 9 follow steps 2–4 and 6 of the runbook from `0.5.93-full2`
+([Upgrade checks and migration gate](#upgrade-checks-and-migration-gate-oc-upgrade)).
+
+1. On `0.5.99-full5`: `oc-upgrade check` → exit code `0` or `4`, and
+   `migrated: 2026.12.14 (…)`. Exit code `2` or `3`: do not update, ask first.
+2. Turn auto-update off and pause automatic backups for the window.
+3. Stop the add-on and create the encrypted Home Assistant backup, holding `0.5.99-full5`
+   and younger than `gate_backup_max_age_hours`; a partial backup with only this add-on is
+   enough. Keep it: after the migration the image of `0.5.99-full5` holds with
+   `newer-state`, so restoring this backup is the only rollback
+   ([Safe rollback](#safe-rollback-after-an-openclaw-database-upgrade)).
+4. Check that the add-on store offers `0.5.99-full6` (reload the store), then update with
+   the add-on still stopped, start it and leave the log open.
+5. The precheck line names `node 24.24.0` (or newer) and `HA backup ok ('<name>', … old,
+   encrypted, add-on 0.5.99-full5)`. The doctor pass lines count the copies doctor saved
+   (`… pre-migration SQLite copies by doctor …`); they are deleted with the run. The precheck
+   can repeat lines you know from earlier updates, for example `1/8 info: OpenClaw 2026.12.16
+   turns on what this config does not set: …` and once `1/8 info: <n> enabled automation(s)
+   have no recorded inference account: …`; none stops the update. The postconditions line
+   names `schema 42/48` and `no gateway-start upgrade pending`.
+6. Success ends with `[gate] done: MIGRATED 2026.12.16 …`; then the add-on brings the
+   official plugins to 2026.12.16 (`INFO: Official plugins match OpenClaw 2026.12.16: …`,
+   `INFO: Brave web-search plugin ensured (@2026.12.16).`) and the gateway starts. If the gate
+   holds: a hard code needs its fix; an acceptable code only after you have read its reason
+   (`oc-upgrade status`). A HOLD in `precheck` has changed nothing.
+7. Afterwards: `oc-upgrade status`, and that the gateway is up (add-on log, add-on page,
+   the health sensors if you use them). Then check a chat with each agent, `openclaw
+   automations list` and the Automations page, Telegram with a text and a voice message,
+   memory search, MCP, and the Control UI on every device you use it on. Command approvals
+   you saved may ask again in another working directory.
+8. If `oc-upgrade status` lists `OpenClaw config backups with keys in plain text`, delete
+   those files once the live config works (above).
+9. Keep the encrypted Home Assistant backup until you are sure.
 
 #### OpenClaw 2026.12.14 (`0.5.99-full5`)
 
@@ -3226,12 +3412,12 @@ earlier through this version, not past it.
 
 From 2026.11.10 OpenClaw upgrades the state by itself when the gateway starts
 (openclaw/openclaw#198389). How it does that changed with the 2026.12 line: 2026.11.10 to
-2026.11.13 copy the state and swap the result in, and the bundled 2026.12.14 migrates the
+2026.11.13 copy the state and swap the result in, and the bundled 2026.12.16 migrates the
 live files (openclaw/openclaw#205165, #207448). Either way it would happen outside the gate
 and its backup check, so the gate makes sure nothing is left for it; the HOLD codes are the
 same for both.
 
-**The bundled 2026.12.14: on the live files.** Every `openclaw gateway run` first runs an
+**The bundled 2026.12.16: on the live files.** Every `openclaw gateway run` first runs an
 upgrade step on the state directory. For a state or agent database below the bundled schema
 (state 42, agent 45) it runs the schema steps in place (`Migrated <path> in place from
 schema <n>.` in OpenClaw's log). It also imports legacy files, repairs the configuration
@@ -3307,7 +3493,7 @@ one-way change without a checked backup):
   entry. Stores that OpenClaw's deletion journal or its reconstruction holds stay an `info`
   line: the gate's doctor does not migrate them, so a HOLD for them could not be resolved.
   From 2026.12.3 the line says what the start does with them (`7/8 info: held agent
-  database(s) … the gateway start of OpenClaw 2026.12.14 migrates such a store itself, on the
+  database(s) … the gateway start of OpenClaw 2026.12.16 migrates such a store itself, on the
   live file, unless its deletion is complete (then it leaves it alone)`); with 2026.11.10 to
   2026.11.13 it ends `… the gateway does not open them, and its start does not upgrade
   them`. Otherwise the postconditions line says `no gateway-start upgrade pending`.
@@ -3317,12 +3503,12 @@ one-way change without a checked backup):
   `startup-upgrade-pending` (`startup-upgrade-unfinished` for a `plan.json`) instead of
   starting OpenClaw, at every add-on start until the cause is gone (`oc-upgrade gate
   --dry-run` says `would HOLD …`). From 2026.12.3 the reason reads `the gateway start of
-  OpenClaw 2026.12.14 would migrate the state itself, on the live files (one-way, outside the
+  OpenClaw 2026.12.16 would migrate the state itself, on the live files (one-way, outside the
   gate and its backup check; a .upgrade-* folder with a swap plan is applied first): …`, and
   a database below a symlinked directory counts too (that start renames nothing). A folder
   without a plan does not hold. A gateway restart after a crash within a running add-on is
   not checked again: if a database fell below its target while the add-on ran, that restart
-  upgrades it (2026.12.3 to 2026.12.14: on the live file; 2026.11.10 to 2026.11.13: by copy and swap, with
+  upgrades it (2026.12.3 to 2026.12.16: on the live file; 2026.11.10 to 2026.11.13: by copy and swap, with
   the leftovers described next).
 - **After a failed start** (exit 78 or a crash loop) the HOLD text names what is pending and
   points at the gateway's own lines in the add-on log: from 2026.12.3 the three lines above;
@@ -3347,7 +3533,7 @@ one-way change without a checked backup):
   copies (`knowledge`, `browser`, `backups`, `cache`, `locks`, `tmp`) are not listed. With
   `gate_cleanup_hours: 0` they are only listed: delete them yourself (a `.upgrade-*` folder
   without a plan still goes at the next gate run, see Precheck). With an OpenClaw before
-  2026.11.10 the add-on only lists them. The bundled 2026.12.14 lists and deletes them the
+  2026.11.10 the add-on only lists them. The bundled 2026.12.16 lists and deletes them the
   same way when an earlier version left them; the `.upgraded-<version>.json` it writes after
   applying an old plan and the `*.pre-startup-migration-*.bak` of its cron repairs are not
   part of this list (the first holds no file contents; the second is listed with doctor's
@@ -3410,7 +3596,7 @@ not help.
 ##### HOLD codes added for OpenClaw 2026.11.5 to 2026.12.3
 
 These codes apply from the OpenClaw version named, so all of them with the bundled
-2026.12.14. 2026.12.3 to 2026.12.14 add no code of their own (`doctor-plugin-source-unprepared`
+2026.12.16. 2026.12.3 to 2026.12.16 add no code of their own (`doctor-plugin-source-unprepared`
 only up to 2026.12.2: 2026.12.3 fixes its cause). From 2026.12.3 the reasons of the
 `startup-upgrade-*` codes and of `pc-startup-upgrade` speak of a migration on the live
 files instead of a copy and swap.
@@ -3487,16 +3673,16 @@ outro: exit 0) …`). Without such a line the pass holds with `doctor-crashed`.
   holds then (`pc-startup-upgrade`). From 2026.12.3 it says that the start migrates such a
   store itself.
 
-**What else the gate does differently with the 2026.12 line (2026.12.3 to 2026.12.14).**
+**What else the gate does differently with the 2026.12 line (2026.12.3 to 2026.12.16).**
 
 - The check for what a gateway start would upgrade follows the rules of the in-place
   migration ([State upgrade at gateway start](#state-upgrade-at-gateway-start-openclaw-20261110-and-later)),
   and the reasons, the advice and the end-of-run lines for orphan and held stores say so.
 - Two new precheck lines, neither a HOLD: a `WARN` for agents without a primary model
   (`WARN [gate] 1/8 model selection: N agent(s) have no primary model configured (…), and
-  OpenClaw 2026.12.14 no longer runs a model of its own choice for them …`) and an `info` line
+  OpenClaw 2026.12.16 no longer runs a model of its own choice for them …`) and an `info` line
   for the two features that are on unless the configuration says `false` (`1/8 info:
-  OpenClaw 2026.12.14 turns on what this config does not set: … To turn one off after the
+  OpenClaw 2026.12.16 turns on what this config does not set: … To turn one off after the
   update: openclaw config set <key> false`). Both are described under "From 2026.11.13 to
   2026.12.3" in [OpenClaw 2026.12.3](#openclaw-2026123-0599-full1).
 - The end of the run repeats three doctor lines of 2026.12.3: `WARN … doctor paused
@@ -3522,10 +3708,11 @@ its own), `0.5.99-full1` bundled 2026.12.3 (of the 2026.12 line; the changes of 
 lines are in [OpenClaw 2026.12.3](#openclaw-2026123-0599-full1)), `0.5.99-full2` bundled
 2026.12.4 ([OpenClaw 2026.12.4](#openclaw-2026124-0599-full2)), `0.5.99-full3` bundled
 2026.12.5 ([OpenClaw 2026.12.5](#openclaw-2026125-0599-full3)), `0.5.99-full4` bundled
-2026.12.10 ([OpenClaw 2026.12.10](#openclaw-20261210-0599-full4)), and `0.5.99-full5` bundles 2026.12.14
-([OpenClaw 2026.12.14](#openclaw-20261214-0599-full5)); add-on versions with
+2026.12.10 ([OpenClaw 2026.12.10](#openclaw-20261210-0599-full4)), `0.5.99-full5` bundled 2026.12.14
+([OpenClaw 2026.12.14](#openclaw-20261214-0599-full5)), and `0.5.99-full6` bundles 2026.12.16
+([OpenClaw 2026.12.16](#openclaw-20261216-0599-full6)); add-on versions with
 OpenClaw 2026.10.4 were not affected. The points below were written for 2026.12.3 and
-earlier; they were not checked again one by one with 2026.12.4 to 2026.12.14 unless a point says so. The add-on cannot change them.
+earlier; they were not checked again one by one with 2026.12.4 to 2026.12.16 unless a point says so. The add-on cannot change them.
 
 - **"Failed to discover vLLM models: TypeError: fetch failed" (2026.12 line).** OpenClaw's
   bundled vLLM plugin is on by default and looks for models of the provider id `vllm`
@@ -3546,14 +3733,14 @@ earlier; they were not checked again one by one with 2026.12.4 to 2026.12.14 unl
   OpenAI-compatible provider (`api: openai-completions`, for example a llama.cpp or vLLM
   server under your own provider id) refuses the connection, OpenClaw retries it for about a
   minute and a half before it moves to the next model of the chain. 2026.12.6 switches at
-  once (#212287), but only for the provider `ollama`; 2026.12.14 still waits for other
+  once (#212287), but only for the provider `ollama`; 2026.12.16 still waits for other
   providers (read in source). An agent or job whose chain has no other model fails after that
   wait.
 - **No command owner configured.** A chat allowlist (`channels.<id>.allowFrom`) lets a
   sender chat with the agent but does not make the sender a command owner: owner-only tools
   (for example automations and repairs) are refused in chats, and what a chat turn writes to
   memory counts as a non-owner write. OpenClaw's doctor only notes it ("No channel command
-  owner is configured"), in 2026.11.13 as in 2026.12.14. From `0.5.99-full4` the gate repeats
+  owner is configured"), in 2026.11.13 as in 2026.12.16. From `0.5.99-full4` the gate repeats
   it as a `WARN` after the migration and names the command when exactly one chat sender is
   allowed: `openclaw config set commands.ownerAllowFrom '["telegram:<id>"]'`. It never sets
   it itself.
@@ -3578,7 +3765,7 @@ earlier; they were not checked again one by one with 2026.12.4 to 2026.12.14 unl
   largest agent database … (… with WAL); biggest session: N transcript events (agent …,
   <channel>, <chat type>)`; no session ids are shown.
 - **Cron fallbacks (up to OpenClaw 2026.12.8).** From 2026.12.9, so with the bundled
-  2026.12.14, none of this applies: a job without a recorded account chooses its account like
+  2026.12.16, none of this applies: a job without a recorded account chooses its account like
   a chat turn and its fallbacks go on
   ([OpenClaw 2026.12.10](#openclaw-20261210-0599-full4)). OpenClaw 2026.10.10 to 2026.12.8 refuse a cron job from before
   2026.10.10, or stop it at the first fallback, as soon as a model would use a stored
@@ -3604,7 +3791,7 @@ earlier; they were not checked again one by one with 2026.12.4 to 2026.12.14 unl
   Apart from its `auth: "api-key"` fixup the gate only reports the affected jobs; see
   [Cron jobs without a recorded inference account](#cron-jobs-without-a-recorded-inference-account-openclaw-20261010).
 - **Cron warning at gateway start (OpenClaw 2026.11.2 to 2026.12.8; gone from 2026.12.9, so
-  not with the bundled 2026.12.14).** The gateway
+  not with the bundled 2026.12.16).** The gateway
   writes `cron: automation has no recorded inference account; run openclaw doctor --fix
   before its next scheduled run …` to OpenClaw's own log (`openclaw logs`, the Control
   UI's Logs page; not the add-on log) for unbound agent-turn cron jobs, at every start and
@@ -3637,7 +3824,7 @@ earlier; they were not checked again one by one with 2026.12.4 to 2026.12.14 unl
 #### Memory search credentials and output caps (OpenClaw 2026.11.3)
 
 Two changes of OpenClaw 2026.11.3 can change how your agents work after the update; the
-bundled 2026.12.14 keeps both. The gate checks your `openclaw.json` for both in the precheck (read-only, never a HOLD, also
+bundled 2026.12.16 keeps both. The gate checks your `openclaw.json` for both in the precheck (read-only, never a HOLD, also
 in `oc-upgrade gate --dry-run`); it changes nothing.
 
 **Memory search credentials per agent (openclaw/openclaw#184966).** Before 2026.11.3
@@ -3654,7 +3841,7 @@ are `agents.entries.<id>.memory.search` (already the form of 2026.10.4); the gat
 reads the legacy keys `agents.defaults.memorySearch` and an agent's `memorySearch` (in
 `agents.list` or `agents.entries`), which doctor moves there.
 
-- **Precheck:** `WARN [gate] 1/8 memory search: OpenClaw 2026.12.14 no longer gives an
+- **Precheck:** `WARN [gate] 1/8 memory search: OpenClaw 2026.12.16 no longer gives an
   agent whose memory search provider differs from the shared one … N agent(s) lose shared
   fields: agent <id>: remote.apiKey, remote.headers …`. Only agent ids and field names
   are printed, never a value.
@@ -3676,7 +3863,7 @@ smaller `contextTokens` counts instead; without `contextWindow` OpenClaw assumes
 window under 8192 stays the cap. Only answers that reached the old cap get longer (long
 thinking, runaway output).
 
-- **Precheck:** `1/8 info: model output caps: OpenClaw 2026.12.14 gives a model row
+- **Precheck:** `1/8 info: model output caps: OpenClaw 2026.12.16 gives a model row
   without maxTokens … : glm/<model> (no contextWindow, so 200000 is assumed; output cap
   8192 -> 32768), …`: provider/model ids, the context window and the old and new cap,
   information only.
@@ -3698,7 +3885,7 @@ The security advisory GHSA-pw3x-g8v8-fvj2 affects OpenClaw 2026.9.2 up to before
 applied a persistent change an agent asked for (configuration set or unset, plugin
 installs, gateway restarts) without asking anyone whenever the exec defaults amounted to
 full access, also for an agent whose tool policy denied it the exec tools. 2026.11.4 fixes
-it (openclaw/openclaw#196984); 2026.11.13 (b8980ca9a0b), 2026.12.3 to 2026.12.5, 2026.12.10 and the bundled 2026.12.14 have the
+it (openclaw/openclaw#196984); 2026.11.13 (b8980ca9a0b), 2026.12.3 to 2026.12.5, 2026.12.10, 2026.12.14 and the bundled 2026.12.16 have the
 same fix with the same rules. Without a setting of its own (below), such a change is now applied
 without approval only
 
@@ -3719,7 +3906,7 @@ OpenClaw's main line from openclaw/openclaw#203901): the containment of a change
 workspace-only file policy) is checked against the policy the run was admitted with.
 2026.11.11 (`0.5.94-full7`) lacked it and compared with the configuration it read when the
 tool was built. 2026.11.13 has it again (acf0aaf1ded: the delegation tool reads the policy
-the host admitted the run with, as in 2026.11.4), and so do 2026.12.3 to 2026.12.5, 2026.12.10 and the bundled 2026.12.14, which
+the host admitted the run with, as in 2026.11.4), and so do 2026.12.3 to 2026.12.5, 2026.12.10, 2026.12.14 and the bundled 2026.12.16, which
 comes from OpenClaw's main line. The approval rules above are the same in
 all of them, and with `tools.openclaw.autoApproveChanges: false` every delegated change
 waits for a human approval (SECURITY.md, section 1).
@@ -3760,7 +3947,7 @@ config paths are printed):
 
 - **`true` where the tool is not denied:** the precheck, the end of the run and
   `oc-upgrade status` warn `WARN [gate] 1/8 delegated changes:
-  tools.openclaw.autoApproveChanges is true, so OpenClaw 2026.12.14 applies every permitted
+  tools.openclaw.autoApproveChanges is true, so OpenClaw 2026.12.16 applies every permitted
   change an agent asks the openclaw tool for (configuration, plugins, gateway restarts)
   without asking anyone, also for an agent whose exec tools are denied: the path
   GHSA-pw3x-g8v8-fvj2 closed (…). Only containment still stops it: … Unless you want that,
@@ -3774,7 +3961,7 @@ config paths are printed):
   or remove it before you remove the deny entry`.
 - **`openclaw` still in `tools.deny`** (global, or an agent's `agents.entries.<id>.tools.deny`;
   group entries such as `group:openclaw` are not counted): the end of the run adds
-  `[gate] info: delegated changes: OpenClaw 2026.12.14 contains the fix for
+  `[gate] info: delegated changes: OpenClaw 2026.12.16 contains the fix for
   GHSA-pw3x-g8v8-fvj2: for an agent whose exec tool is denied or restricted, a change it
   asks the openclaw tool for (…) now waits for a human approval. Without approval OpenClaw
   still applies such changes in a Full Access session, for an agent that may run exec on
@@ -3957,8 +4144,8 @@ The add-on deletes them `gate_cleanup_hours` after the newest of them was made, 
 the gateway has run 2 minutes on the upgraded state with nothing left to upgrade. A
 `.upgrade-*` folder with `plan.json` is never deleted. A gate run's precheck deletes a
 `.upgrade-*` folder without a plan at once, also with `gate_cleanup_hours: 0`. This still
-applies with the bundled 2026.12.14 to what an earlier version left. A gateway start of
-2026.12.14 itself makes no such copies: it migrates on the live files. When that start
+applies with the bundled 2026.12.16 to what an earlier version left. A gateway start of
+2026.12.16 itself makes no such copies: it migrates on the live files. When that start
 repairs cron jobs (their scheduled tool policy, or a missing inference account), it first
 saves `state/openclaw.sqlite.pre-startup-migration-<uuid>.bak`, a full plaintext copy of
 the state database made outside a gate run: `oc-upgrade status` lists it with doctor's
@@ -4149,7 +4336,7 @@ no longer returned it (OpenClaw's keyword fallback could still return it in some
 cases, for example when no other result passed `minScore`).
 OpenClaw 2026.10.10-beta.1 applies `minScore` before the decay
 (openclaw/openclaw#168692); so do 2026.10.10, 2026.11.1, 2026.11.3, 2026.11.4, 2026.11.13,
-2026.12.3 to 2026.12.5, 2026.12.10 and 2026.12.14 (the bundled version).
+2026.12.3 to 2026.12.5, 2026.12.10, 2026.12.14 and 2026.12.16 (the bundled version).
 There the threshold no longer filters old notes out. The half-life (still
 30 days) sets the order of the results and the score shown, and with the order which of
 the eligible results fit into the returned `maxResults` (default 6): with more eligible
@@ -4157,8 +4344,8 @@ hits than that, the 30-day decay can still push a strong older match out. The pa
 keeps strong older matches among them.
 
 **What the add-on changes.** The image sets the half-life to 365 days in OpenClaw's
-memory-search resolver (`dist/memory-search-*.mjs`; `memory-search-Cd6dOLfl.mjs` in
-2026.12.14, which still hard-codes 30 days), as one of the add-on's patches to OpenClaw (see "Patches to OpenClaw's files"
+memory-search resolver (`dist/memory-search-*.mjs`; `memory-search-lw06tdG-.mjs` in
+2026.12.16, which still hard-codes 30 days), as one of the add-on's patches to OpenClaw (see "Patches to OpenClaw's files"
 below). There is no option for it.
 
 **Effect.** A note keeps 84 % of its score after 90 days (12.5 % with 30 days) and
@@ -4187,7 +4374,7 @@ outage on 21/22 October had swallowed voice replies together with their text. It
 in the container until 0.5.94-full4 put the same files into the image. It does not
 change timeouts, DNS, proxy or the Telegram API address, and it cannot prevent a
 Telegram outage; it makes replies more robust against one. Three changes; with the
-bundled OpenClaw 2026.12.14 the add-on still patches the first and the third, OpenClaw itself
+bundled OpenClaw 2026.12.16 the add-on still patches the first and the third, OpenClaw itself
 fixes the second:
 
 1. **Long voice replies send their text first** (OpenClaw's queued reply delivery,
@@ -4208,7 +4395,7 @@ fixes the second:
    outcome really stayed unknown is still reported once. OpenClaw fixed this itself from
    2026.11.5 (openclaw/openclaw#154417: the delivery's custody now ends only when the reply
    is recorded as delivered, and the notice checks for a delivery in progress), so the
-   bundled 2026.12.14 needs no patch for it; 2026.10.4 and 2026.11.4 (the patch sets kept for
+   bundled 2026.12.16 needs no patch for it; 2026.10.4 and 2026.11.4 (the patch sets kept for
    rollback and emergency builds) still have the add-on's two patches. When OpenClaw's
    delivery recovery gives up on a reply (its retries used up, outcome unknown, for example
    after a Telegram outage or a restart during a reply), 2026.11.4 and 2026.11.13 send the
@@ -4232,9 +4419,9 @@ again. Replies that do not go through the queued delivery
 upload that failed before the connection was made is not sent again successfully either
 (as before the hotfix). The
 regression tests are in `openclaw_assistant/tests/oc_patches/telegram_hotfix_<OpenClaw version>.test.mjs`
-(2026.12.14, the bundled version; 2026.12.10, 2026.12.5, 2026.12.4, 2026.12.3, 2026.11.13, 2026.11.11, 2026.11.4 and 2026.10.4 for an image built
+(2026.12.16, the bundled version; 2026.12.14, 2026.12.10, 2026.12.5, 2026.12.4, 2026.12.3, 2026.11.13, 2026.11.11, 2026.11.4 and 2026.10.4 for an image built
 with those versions); they need the image's OpenClaw (run them in a container of the image with
-`node --test`; the negative controls, three each for 2026.12.14, 2026.12.10, 2026.12.5, 2026.12.4, 2026.12.3 and 2026.11.13, two for 2026.11.11, three for
+`node --test`; the negative controls, three each for 2026.12.16, 2026.12.14, 2026.12.10, 2026.12.5, 2026.12.4, 2026.12.3 and 2026.11.13, two for 2026.11.11, three for
 2026.11.4 and two for 2026.10.4, need the stock modules in `OC_STOCK_DIST`).
 
 #### Telegram replies to the assistant's own voice messages (hotfix TG-20261112)
@@ -4245,12 +4432,12 @@ OpenClaw downloads that voice message and adds it to **your** message, as if you
 it. The assistant then reads "[Audio attachment could not be analyzed]" or, with audio
 transcription, `[Audio] User text: … Transcript: <the assistant's own words>`, and answers as if
 you had said them. This happens with every OpenClaw version the add-on has patch sets for
-(2026.10.4, 2026.11.4, 2026.11.11, 2026.11.13, 2026.12.3, 2026.12.4, 2026.12.5, 2026.12.10 and 2026.12.14) and with 2026.11.3, 2026.11.6, 2026.11.8, 2026.11.10, 2026.12.2, 2026.12.6 and 2026.12.8;
+(2026.10.4, 2026.11.4, 2026.11.11, 2026.11.13, 2026.12.3, 2026.12.4, 2026.12.5, 2026.12.10, 2026.12.14 and 2026.12.16) and with 2026.11.3, 2026.11.6, 2026.11.8, 2026.11.10, 2026.12.2, 2026.12.6 and 2026.12.8;
 OpenClaw
 has not fixed it.
 
 **What the add-on changes.** In OpenClaw's Telegram reply handling
-(`dist/bot-message-*.mjs`; `bot-message-Cny63MPy.mjs` in 2026.12.14) the voice and audio
+(`dist/bot-message-*.mjs`; `bot-message-DrEemrQc.mjs` in 2026.12.16) the voice and audio
 of messages the bot sent itself (sender id = the bot's own id) are no longer added to your
 message. They stay in the reply context under the bot's name (`Assistant (you)` with
 `<media:audio>` and the file), so the assistant still knows which message you answered. "Audio"
@@ -4259,7 +4446,7 @@ file with an `audio/…` type further up the reply chain once OpenClaw has downl
 file the bot sent as a document (an `.mp3`, say) stays a document when you reply to it
 directly and is still added to your message, as before, as long as OpenClaw records it as a
 document without an audio type. That depends on what OpenClaw knows about the message:
-from 2026.11.5 (openclaw/openclaw#174884, so with the bundled 2026.12.14) the media type of
+from 2026.11.5 (openclaw/openclaw#174884, so with the bundled 2026.12.16) the media type of
 a cached reply entry wins over the reply target's Telegram kind, and without a cached reply
 chain the downloaded file's content type is used (also with 2026.11.4). Where that is an
 `audio/…` type, the file counts as audio and is not added.
@@ -4271,12 +4458,12 @@ replied-to file; the assistant's voice replies (TTS; only with `tts.auto` "inbou
 changes. A voice message of another bot, or one forwarded into the chat, is not the bot's
 own and is handled as before.
 
-The patch (`telegram-reply-self-audio`) is in the patch sets for 2026.12.14 (bundled),
-2026.12.10, 2026.12.5, 2026.12.4, 2026.12.3, 2026.11.13, 2026.11.11, 2026.11.4 and 2026.10.4. From 2026.12.6 OpenClaw
+The patch (`telegram-reply-self-audio`) is in the patch sets for 2026.12.16 (bundled),
+2026.12.14, 2026.12.10, 2026.12.5, 2026.12.4, 2026.12.3, 2026.11.13, 2026.11.11, 2026.11.4 and 2026.10.4. From 2026.12.6 OpenClaw
 skips a reply file whose path it already added (a set of paths); the add-on's check sits in
 the same early return, before the path is recorded. Its regression tests,
 `openclaw_assistant/tests/oc_patches/telegram_reply_self_audio.test.mjs` (one file for all
-eight versions; for the minified dists from 2026.11.11 it maps the short local names), run the real statements of the installed chunk with synthetic reply
+ten versions; for the minified dists from 2026.11.11 it maps the short local names), run the real statements of the installed chunk with synthetic reply
 chains and need no runtime dependencies (Node 22 or 24): `node --test` in a container of
 the image, or `OC_DIST=<package>/dist` for an unpacked package patched by
 `oc_dist_patch.py`; against a stock package the four bot-audio cases fail.
@@ -4296,11 +4483,11 @@ is reported upstream (openclaw/openclaw#205695 for codex, #203442 for an npm pro
 plugin); 2026.12.2 still had the same statement (the source file was identical to that of
 2026.11.13). 2026.11.8 did not have it.
 
-**Fixed from 2026.12.3, so in the bundled 2026.12.14.** OpenClaw fixed it itself in 2026.12.3
+**Fixed from 2026.12.3, so in the bundled 2026.12.16.** OpenClaw fixed it itself in 2026.12.3
 (openclaw/openclaw#211459, commit 709753704e0, "fix: let Doctor finish config repair after a
 plugin refresh"): it moves the restore of the references into the same deferred-plugin
 scope as the rest of the repair, the same change as the add-on's patch. The add-on
-therefore no longer patches it for 2026.12.3 to 2026.12.14; the patch stays in the sets for 2026.11.11
+therefore no longer patches it for 2026.12.3 to 2026.12.16; the patch stays in the sets for 2026.11.11
 and 2026.11.13 (rollback and emergency builds).
 
 The add-on's patch `doctor-restore-env-refs-deferral` changes that one statement in
@@ -4328,7 +4515,7 @@ copy `openclaw.json.pre-update` that neither the gate nor `oc-upgrade status` tr
 
 The add-on changes a few of OpenClaw's own files in the image: the memory search
 half-life, the two Telegram hotfixes and, for 2026.11.11 and 2026.11.13, the doctor fix
-above (OpenClaw 2026.12.3 to 2026.12.14 have it themselves). They are kept per OpenClaw version in
+above (OpenClaw 2026.12.3 to 2026.12.16 have it themselves). They are kept per OpenClaw version in
 `openclaw_assistant/oc-patches/<version>/`: one unified diff per file and a
 `manifest.json` with each file's sha256 before and after. `oc_dist_patch.py` applies
 them at build time and fails the build when the installed OpenClaw is another version,
@@ -4346,21 +4533,41 @@ newline at end of file` marker, and `oc_dist_patch.py` keeps or drops the final 
 the diff says. It refuses a marker that does not fit the file ("… does not match the file's
 final newline") and an empty stock file.
 
-**Patch sets in the repository (maintainers).** The image ships OpenClaw 2026.12.14
-(`OPENCLAW_VERSION=2026.12.14`, `NPM_BEFORE=2026-12-17T07:32:00Z`, just after
-`openclaw@2026.12.14` became npm `latest` at 2026-12-17T07:31:46.623Z; its newest exact
-dependency `@openclaw/ai@2026.12.14` at 06:59:11Z, the lockstep plugins
-`@openclaw/acpx`, `@openclaw/brave-plugin` and `@openclaw/codex` 2026.12.14 at 06:33:38Z,
-06:32:52Z and 06:35:32Z on 2026-12-17; against 2026.12.10 only the exact dependencies
-`@openclaw/ai`, `@openclaw/proc-safe` (0.6.0 → 0.7.0 with its platform packages, published
-2026-11-25) and `openai` (7.65.0 → 7.68.0, published 2026-12-02) change; the Node requirement is
-unchanged; the global `acpx` CLI stays `0.21.1`, the version `@openclaw/acpx` 2026.12.14 still
-pins; `@openclaw/codex` 2026.12.14 brings the Codex app-server `@openai/codex` 0.178.0).
-2026.12.1, 2026.12.2, 2026.12.6 to 2026.12.9, 2026.12.12 and 2026.12.13 were skipped (2026.12.8,
-which `0.5.99-full4` was first prepared with, and 2026.12.11, which `0.5.99-full5` was first
-prepared with, have no set any more). The repository keeps nine patch sets:
+**Patch sets in the repository (maintainers).** The image ships OpenClaw 2026.12.16
+(`OPENCLAW_VERSION=2026.12.16`, `NPM_BEFORE=2026-12-19T08:28:00Z`, just after
+`openclaw@2026.12.16` was published at 2026-12-19T08:27:32.378Z; its newest exact
+dependency `@openclaw/ai@2026.12.16` at 08:02:59Z, the lockstep plugins
+`@openclaw/acpx`, `@openclaw/brave-plugin` and `@openclaw/codex` 2026.12.16 at 07:43:35Z,
+07:44:34Z and 07:47:41Z on 2026-12-19; against 2026.12.14 only the exact dependencies
+`@openclaw/ai`, `clawpdf` (0.3.2 → 0.3.4) and `rastermill` (0.4.1 → 0.4.2, both published
+2026-12-05) change; the Node requirement gains a security floor (24.24.0 or 26.15.1, below which
+every CLI run prints `openclaw: SECURITY WARNING: …`), which the image's build check now enforces;
+the global `acpx` CLI moves to `0.26.0`, the version `@openclaw/acpx` pins from 2026.12.15
+(0.21.1 before); `@openclaw/codex` 2026.12.16 brings the Codex app-server `@openai/codex`
+0.179.0). 2026.12.1, 2026.12.2, 2026.12.6 to 2026.12.9, 2026.12.12, 2026.12.13 and 2026.12.15
+were skipped (2026.12.8, which `0.5.99-full4` was first prepared with, and 2026.12.11, which
+`0.5.99-full5` was first prepared with, have no set any more). The repository keeps ten patch
+sets:
 
-- `oc-patches/2026.12.14/`, the bundled version: the four patches of the 2026.12.10 set. None of
+- `oc-patches/2026.12.16/`, the bundled version: the four patches of the 2026.12.14 set
+  (`memory-search-half-life`, `telegram-voice-text-first`, `telegram-fetch-fresh-audio` and
+  `telegram-reply-self-audio`). None of the four is fixed upstream, and all four modules are
+  byte-identical to 2026.12.14 apart from chunk names (`dist/memory-search-lw06tdG-.mjs`,
+  `dist/send-Cvvn0Qc6.mjs`, `dist/fetch-transport-CZR-cJmA.mjs`, `dist/bot-message-DrEemrQc.mjs`
+  with its helper `dist/send-outbound-CkKMntlN.mjs`), so the edits are the same at the new chunk
+  names (`findTelegramRequestAuthorityError` is still export `o` of the fetch-transport chunk).
+  The module with openclaw/openclaw#190863 (`dist/plugin-node-capability-Bm6dJr_K.mjs`) is
+  byte-identical to 2026.12.14, chunk name included;
+  `tests/oc_patches/gateway_capability_path_2026.12.16.test.mjs` checks the stock function,
+  `tests/oc_patches/telegram_hotfix_2026.12.16.test.mjs` holds the hotfix tests, and
+  `telegram_reply_self_audio.test.mjs` maps 2026.12.16 too. `oc_dist_patch.py` applies all four
+  patches to a fresh `openclaw@2026.12.16` install (patched sha256 checked, 20222 inventory
+  entries re-checked); the harnesses pass 31 of 31 on the patched dist (including the three
+  negative controls of the hotfix harness), and the unpatched dist fails 4 of the 7 reply cases.
+- `oc-patches/2026.12.14/`, the OpenClaw of `0.5.99-full5`, the version users update from; kept
+  for emergency builds (`--build-arg OPENCLAW_VERSION=2026.12.14 --build-arg
+  NPM_BEFORE=2026-12-17T07:32:00Z`) and for the image a rollback returns to with the restored
+  backup: the four patches of the 2026.12.10 set. None of
   the four is fixed upstream. `memory-search.ts` and `bot-message-context.session.ts` are
   unchanged apart from chunk names (`dist/memory-search-Cd6dOLfl.mjs`,
   `dist/bot-message-Cny63MPy.mjs` with its helper `dist/send-outbound-Dp_-R8j4.mjs`), so those
@@ -4380,8 +4587,7 @@ prepared with, have no set any more). The repository keeps nine patch sets:
   sha256 checked, 19857 inventory entries re-checked); the harnesses pass 31 of 31 on the
   patched dist (including the three negative controls of the hotfix harness), and the
   unpatched dist fails 4 of the 7 reply cases.
-- `oc-patches/2026.12.10/`, the OpenClaw of `0.5.99-full4`, the version users update from and a
-  rollback returns to; kept for rollback and emergency builds (`--build-arg
+- `oc-patches/2026.12.10/`, the OpenClaw of `0.5.99-full4`; kept for rollback and emergency builds (`--build-arg
   OPENCLAW_VERSION=2026.12.10 --build-arg NPM_BEFORE=2026-12-12T03:36:00Z`): the four patches of the 2026.12.5 set
   (`memory-search-half-life`, `telegram-voice-text-first`, `telegram-fetch-fresh-audio` and
   `telegram-reply-self-audio`) with the same logic, rebuilt by hand for 2026.12.6's moved code
@@ -4515,28 +4721,29 @@ of `0.5.99-full1`, never shipped) was removed with `0.5.99-full1`, together with
 `doctor_restore_env_refs_2026.12.2.test.mjs`. `0.5.99-full2` keeps those five and adds
 2026.12.4, `0.5.99-full3` keeps those six and adds 2026.12.5, `0.5.99-full4` keeps those
 seven and adds 2026.12.10 (2026.12.6 to 2026.12.9 were skipped and have no set; the set first
-prepared for 2026.12.8 became the 2026.12.10 set), and `0.5.99-full5` keeps those eight and adds
-2026.12.14. An image of another
+prepared for 2026.12.8 became the 2026.12.10 set), `0.5.99-full5` keeps those eight and adds
+2026.12.14, and `0.5.99-full6` keeps those nine and adds 2026.12.16 (2026.12.15 was skipped). An image of another
 OpenClaw version does not build.
 Checks:
 `OC_DIST_PATCH_REAL_PKG=<unpacked openclaw package> python3 -m unittest
 tests.test_dist_patch` applies the shipped set to a copy (it picks
 `oc-patches/<package version>/`), and in a container of the image
 `OC_STOCK_DIST=<stock package>/dist node --test
-tests/oc_patches/telegram_hotfix_2026.12.14.test.mjs` runs the hotfix tests (Node 24; outside
+tests/oc_patches/telegram_hotfix_2026.12.16.test.mjs` runs the hotfix tests (Node 24; outside
 the image, `OC_DIST=<copy>/dist` points them at a package patched by `oc_dist_patch.py`
 whose runtime dependencies resolve) and `node --test
 tests/oc_patches/telegram_reply_self_audio.test.mjs` those of TG-20261112, `node --test
-tests/oc_patches/gateway_capability_path_2026.12.14.test.mjs` those of the gateway path check,
+tests/oc_patches/gateway_capability_path_2026.12.16.test.mjs` those of the gateway path check,
 and for an image built with 2026.11.11 or 2026.11.13
 `node --test tests/oc_patches/doctor_restore_env_refs_<version>.test.mjs` those of the
 doctor patch (the real `planConfigRepair` in a vm with synthetic stubs, plus a negative
 control with the stock statement; against a stock package the patched-statement cases fail;
-there is none for 2026.12.3 to 2026.12.14, which need no doctor patch)
+there is none for 2026.12.3 to 2026.12.16, which need no doctor patch)
 (no runtime dependencies needed for these three, so `OC_DIST=<copy>/dist` works for any
 unpacked package). Moving to the 2026.12 line changes the databases one-way (from 2026.11.11 and
 2026.11.13: state 40 → 41, agent 42 → 43; from 2026.11.4: state 22 → 41, agent 27 → 43; from
-2026.10.4: state 20 → 41, agent 24 → 43); 2026.12.3 → 2026.12.4 → 2026.12.5 keeps them, and 2026.12.10 (`0.5.99-full4`) moves them on to state 42, agent 47, which 2026.12.14 (`0.5.99-full5`) keeps. The encrypted
+2026.10.4: state 20 → 41, agent 24 → 43); 2026.12.3 → 2026.12.4 → 2026.12.5 keeps them, and 2026.12.10 (`0.5.99-full4`) moves them on to state 42, agent 47, which 2026.12.14 (`0.5.99-full5`) keeps; 2026.12.16 (`0.5.99-full6`) moves the agent schema on to 48
+(state stays 42), which the gate of `0.5.99-full5` refuses as `newer-state`. The encrypted
 Home Assistant backup stays the only rollback.
 
 **Test build without publishing (maintainers).** The image workflow
@@ -4551,8 +4758,8 @@ so the dist patches and the build's checks run as for a release, but it pushes n
 
 - The CHANGELOG's `[Unreleased]` section gets its release label and
   `openclaw_assistant/config.yaml` gets the same `version`, in one commit. The new version
-  must differ from the ones users update from (`0.5.99-full4`, `0.5.99-full3`, `0.5.99-full2`, `0.5.99-full1`, `0.5.94-full8`, `0.5.94-full7`,
-  `0.5.94-full6` and `0.5.94-full1` … `0.5.94-full4` for `0.5.99-full5`; `0.5.94-full5` was
+  must differ from the ones users update from (`0.5.99-full5`, `0.5.99-full4`, `0.5.99-full3`, `0.5.99-full2`, `0.5.99-full1`, `0.5.94-full8`, `0.5.94-full7`,
+  `0.5.94-full6` and `0.5.94-full1` … `0.5.94-full4` for `0.5.99-full6`; `0.5.94-full5` was
   never installed): the
   gate's backup check accepts only an encrypted backup that holds the add-on version from
   before the update, so an image that still said `0.5.94-full4` would hold every update
@@ -4561,14 +4768,14 @@ so the dist patches and the build's checks run as for a release, but it pushes n
   and equals the top label (and differs from the one below it) once it is labelled.
 - Before the release: a test build of the branch (above) and a host rehearsal of the
   update from the published image of the version most installations run (for
-  `0.5.99-full5`: `ghcr.io/nosdave/openclaw-assistant-aarch64:0.5.99-full4`, not a build of
-  this branch with the 2026.12.10 pin; for `0.5.99-full4` it was `0.5.99-full3`, for `0.5.99-full3` it was `0.5.99-full2`, for `0.5.99-full2`
+  `0.5.99-full6`: `ghcr.io/nosdave/openclaw-assistant-aarch64:0.5.99-full5`, not a build of
+  this branch with the 2026.12.14 pin; for `0.5.99-full5` it was `0.5.99-full4`, for `0.5.99-full4` it was `0.5.99-full3`, for `0.5.99-full3` it was `0.5.99-full2`, for `0.5.99-full2`
   `0.5.99-full1`, for `0.5.99-full1` `0.5.94-full8`) to the image
-  as it will be released (OpenClaw 2026.12.14; the earlier rehearsals used 2026.10.10,
+  as it will be released (OpenClaw 2026.12.16; the earlier rehearsals used 2026.10.10,
   2026.11.1, 2026.11.3, from `0.5.94-full4` 2026.11.4, then 2026.11.8, 2026.11.10,
-  2026.11.11, 2026.11.13, 2026.12.2, 2026.12.3, 2026.12.4, 2026.12.5, 2026.12.8 and 2026.12.10), and of
+  2026.11.11, 2026.11.13, 2026.12.2, 2026.12.3, 2026.12.4, 2026.12.5, 2026.12.8, 2026.12.10, 2026.12.11 and 2026.12.14), and of
   the update from the published images of the older versions that still update
-  (`0.5.99-full3`, `0.5.99-full2`, `0.5.99-full1`, `0.5.94-full8`, `0.5.94-full7`, `0.5.94-full6`). On the 2026.12 line check in particular that the first gateway
+  (`0.5.99-full4`, `0.5.99-full3`, `0.5.99-full2`, `0.5.99-full1`, `0.5.94-full8`, `0.5.94-full7`, `0.5.94-full6`). On the 2026.12 line check in particular that the first gateway
   start after the gate logs no `Migrated … in place from schema …` line and saves no
   `*.pre-startup-migration-*.bak` (nothing may be left for its own migration), what the
   gateway's plugin maintenance does about a minute after the start (its `npm view` calls,
@@ -4598,7 +4805,8 @@ so the dist patches and the build's checks run as for a release, but it pushes n
 - Patch sets: keep the set of the bundled OpenClaw and the one of the version users
   update from (for rollback and emergency builds); remove the sets of versions that were
   never shipped, with their hotfix tests and their entries in `tests/test_dist_patch.py`
-  and `tests/oc_patches/telegram_reply_self_audio.test.mjs` (for `0.5.99-full5`: kept
+  and `tests/oc_patches/telegram_reply_self_audio.test.mjs` (for `0.5.99-full6`: kept
+  2026.10.4, 2026.11.4, 2026.11.11, 2026.11.13, 2026.12.3, 2026.12.4, 2026.12.5, 2026.12.10 and 2026.12.14, added 2026.12.16; for `0.5.99-full5`: kept
   2026.10.4, 2026.11.4, 2026.11.11, 2026.11.13, 2026.12.3, 2026.12.4, 2026.12.5 and 2026.12.10, added 2026.12.14; for `0.5.99-full4`: kept
   2026.10.4, 2026.11.4, 2026.11.11, 2026.11.13, 2026.12.3, 2026.12.4 and 2026.12.5, added 2026.12.10; for `0.5.99-full3`: kept
   2026.10.4, 2026.11.4, 2026.11.11, 2026.11.13, 2026.12.3 and 2026.12.4, added 2026.12.5; for
@@ -4836,7 +5044,7 @@ message: it comments on its own words as yours, or says your audio attachment co
 analyzed.
 
 **Cause**: stock OpenClaw adds the replied-to voice message to your message (still in
-2026.12.14). The add-on's patch `telegram-reply-self-audio` keeps the bot's own
+2026.12.16). The add-on's patch `telegram-reply-self-audio` keeps the bot's own
 voice and audio out of your message; see "Telegram replies to the assistant's own voice messages
 (hotfix TG-20261112)".
 
@@ -5064,7 +5272,7 @@ its text has nothing to do with the search.
 
 ### Log: `cron: automation has no recorded inference account; run openclaw doctor --fix …`
 
-**Not with the bundled OpenClaw 2026.12.14** (`0.5.99-full5`; nor with 2026.12.10 in `0.5.99-full4`): 2026.12.9 removed this warning
+**Not with the bundled OpenClaw 2026.12.16** (`0.5.99-full6`; nor with 2026.12.14 in `0.5.99-full5` or 2026.12.10 in `0.5.99-full4`): 2026.12.9 removed this warning
 with the recorded inference accounts. What follows applies to OpenClaw 2026.11.2 to 2026.12.8.
 
 **Symptom**: from OpenClaw 2026.11.2 to 2026.12.8 OpenClaw's own
@@ -5175,7 +5383,7 @@ gateway start would upgrade itself, if anything, and the gateway's own lines on
 it ([State upgrade at gateway start](#state-upgrade-at-gateway-start-openclaw-20261110-and-later)).
 The gateway's own log is `/tmp/openclaw/openclaw-<date>.log`.
 
-With the bundled OpenClaw 2026.12.14 a gateway start migrates a database below the bundled
+With the bundled OpenClaw 2026.12.16 a gateway start migrates a database below the bundled
 schema on the live files, and exit code 78 is also how such a start ends when one of its
 steps fails. Its lines in the add-on log say which: `State migration to <build> stopped: ….
 Free disk space, keep the recovery files in <state dir>, and start the Gateway again.`
@@ -5198,7 +5406,10 @@ OpenClaw database migrations are one-way: 2026.7 cannot open a 2026.10 state,
 2026.11.4 cannot open a state that 2026.11.11 or 2026.11.13 migrated (state 40, agent 42),
 2026.11.13 cannot open a state that 2026.12.3, 2026.12.4 or 2026.12.5 migrated (state 41, agent 43: `uses newer
 schema version 41; this build supports 40`), and 2026.12.5 and older cannot open a state
-that 2026.12.10 or 2026.12.14 migrated (state 42, agent 47).
+that 2026.12.10 or 2026.12.14 migrated (state 42, agent 47). The add-on's gate up to `0.5.99-full5`
+(OpenClaw 2026.12.14) holds with `newer-state` on a state that 2026.12.15 or 2026.12.16 migrated
+(agent 48), and OpenClaw 2026.12.14 itself refuses to start its gateway on a config that
+2026.12.16 wrote.
 The only rollback point is **the encrypted Home Assistant backup** you made with the
 add-on stopped, right before updating (`oc-upgrade status` shows the one the gate
 checked under "HA backup checked"). Restoring the add-on from it brings back both the
@@ -5208,7 +5419,9 @@ previous add-on version and its `/config` data:
 2. In **Settings → System → Backups**, restore only the add-on from that backup (you
    need the backup encryption key).
 3. Check that the add-on page shows **the add-on version you updated from**, then start
-   it. The log must show that version's OpenClaw: `0.5.99-full1` →
+   it. The log must show that version's OpenClaw: `0.5.99-full5` →
+   `OpenClaw runtime version: 2026.12.14`; `0.5.99-full4` → `2026.12.10`; `0.5.99-full3` →
+   `2026.12.5`; `0.5.99-full2` → `2026.12.4`; `0.5.99-full1` →
    `OpenClaw runtime version: 2026.12.3`; `0.5.94-full8` →
    `OpenClaw runtime version: 2026.11.13`; `0.5.94-full7` → `2026.11.11`; `0.5.94-full6` →
    `OpenClaw runtime version: 2026.11.4`; `0.5.94-full1` to `0.5.94-full4` →
