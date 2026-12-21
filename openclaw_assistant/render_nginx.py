@@ -10,6 +10,7 @@ Called by run.sh with the following env vars:
 """
 
 import os
+import urllib.parse
 import subprocess
 from pathlib import Path
 
@@ -37,7 +38,7 @@ def main():
     node_heap_mb = os.environ.get('NODE_HEAP_MB', '')
     node_heap_label = f'{node_heap_mb} MB' if node_heap_mb else 'unlimited'
 
-    # Token comes from environment (best-effort CLI query in run.sh)
+    # Token comes from run.sh (oc_secret_ref resolves literal, ${VAR} and env SecretRef values)
     token = os.environ.get('GW_TOKEN', '')
 
     gw_path = '' if public_url.endswith('/') else '/'
@@ -111,7 +112,9 @@ def main():
         public_url = f'https://{lan_ip}:{https_port}'
         gw_path = '/'
 
-    landing = landing_tpl.replace('__GATEWAY_TOKEN__', token)
+    # The token goes into an href query string and a JS string literal: percent-encode it so a
+    # token taken from the environment (any characters) cannot break out of either.
+    landing = landing_tpl.replace('__GATEWAY_TOKEN__', urllib.parse.quote(token, safe=''))
     landing = landing.replace('__GATEWAY_PUBLIC_URL__', public_url)
     landing = landing.replace('__GW_PUBLIC_URL_PATH__', gw_path)
     landing = landing.replace('__ACCESS_MODE__', access_mode)

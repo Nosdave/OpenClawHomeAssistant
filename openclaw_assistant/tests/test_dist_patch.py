@@ -556,7 +556,7 @@ class MainTests(DistPatchCase):
 # OpenClaw fixed it, is a deliberate edit here (with the reason in CHANGELOG.md).
 _HOTFIX_2026_10 = {"memory-search-half-life", "telegram-voice-text-first", "telegram-delivery-live-custody",
                    "telegram-notice-live-guard", "telegram-fetch-fresh-audio",
-                   "telegram-reply-self-audio"}  # TG-20261112, not fixed upstream through 2026.12.16
+                   "telegram-reply-self-audio"}  # TG-20261112, not fixed upstream through 2026.12.17
 # 2026.11.4 keeps all six: its own live-send guard (hasActiveDirectPendingFinalDelivery, cf9a023c222a) ends at the
 # custody release, before the canonical settlement, so telegram-delivery-live-custody and telegram-notice-live-guard
 # stay (openclaw/openclaw#154417 is not in 2026.11.4); the other four regions are unchanged from 2026.11.3.
@@ -583,6 +583,8 @@ _HOTFIX_2026_10 = {"memory-search-half-life", "telegram-voice-text-first", "tele
 # minified locals; a getFile retry), so those two patches are derived anew, the other two modules are unchanged.
 # 2026.12.16 (2026.12.15 skipped) keeps the same four: none is fixed upstream, the four patched modules are
 # byte-identical to 2026.12.14 apart from chunk names, so the same edits apply at the new chunk names.
+# 2026.12.17 keeps the same four for the same reason: none is fixed upstream, and the four patched modules are
+# byte-identical to 2026.12.16 apart from chunk names.
 _HOTFIX_2026_11_10 = (_HOTFIX_2026_10 - {"telegram-delivery-live-custody", "telegram-notice-live-guard"}) | {
     "doctor-restore-env-refs-deferral"}
 _HOTFIX_2026_12 = _HOTFIX_2026_11_10 - {"doctor-restore-env-refs-deferral"}
@@ -596,7 +598,8 @@ EXPECTED_PATCHES = {
     "2026.12.5": _HOTFIX_2026_12,  # 0.5.99-full3 (the version 0.5.99-full4 updates from): rollback, emergency builds
     "2026.12.10": _HOTFIX_2026_12,  # 0.5.99-full4 (the version 0.5.99-full5 updates from): rollback, emergency builds
     "2026.12.14": _HOTFIX_2026_12,  # 0.5.99-full5 (the version 0.5.99-full6 updates from): rollback, emergency builds
-    "2026.12.16": _HOTFIX_2026_12,  # the image default (Dockerfile ARG OPENCLAW_VERSION), from 0.5.99-full6
+    "2026.12.16": _HOTFIX_2026_12,  # 0.5.99-full6 (the version 0.5.99-full7 updates from): rollback, emergency builds
+    "2026.12.17": _HOTFIX_2026_12,  # the image default (Dockerfile ARG OPENCLAW_VERSION), from 0.5.99-full7
 }
 # Telegram patches whose regression tests are one file for all versions (it maps each version to the patched chunk)
 # instead of a part of tests/oc_patches/telegram_hotfix_<version>.test.mjs.
@@ -611,7 +614,8 @@ GATEWAY_PATH_TESTS = {"2026.11.11": "plugin-node-capability-C3FKPhfC.mjs",
                       "2026.12.5": "plugin-node-capability-C3FKPhfC.mjs",
                       "2026.12.10": "plugin-node-capability-C3FKPhfC.mjs",  # byte-identical to 2026.12.8
                       "2026.12.14": "plugin-node-capability-Bm6dJr_K.mjs",  # the module is byte-identical to 2026.12.10
-                      "2026.12.16": "plugin-node-capability-Bm6dJr_K.mjs"}  # the chunk is byte-identical to 2026.12.14
+                      "2026.12.16": "plugin-node-capability-Bm6dJr_K.mjs",  # the chunk is byte-identical to 2026.12.14
+                      "2026.12.17": "plugin-node-capability-Bm6dJr_K.mjs"}  # and again
 GATEWAY_PATH_GUARD = b"/^\\/(?:\\/|%2f|%5c)/i.test("  # the minified guard from 2026.11.10 (plugin-node-capability.ts:344)
 
 

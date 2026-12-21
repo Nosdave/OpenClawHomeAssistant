@@ -114,8 +114,8 @@
       </div>
       <div class="muted" style="margin-top:6px">
         If the Gateway UI says <b>Unauthorized</b>, get your token from the terminal:<br>
-        <code>jq -r '.gateway.auth.token' /config/.openclaw/openclaw.json</code><br>
-        <small style="color:#6b7280">(Since OpenClaw v2026.2.22+, <code>openclaw config get</code> redacts secrets — read the file directly instead.)</small>
+        <code>oc-config gateway-token</code><br>
+        <small style="color:#6b7280">(Works for a literal token and for a <code>${VAR}</code> or env SecretRef reference. <code>openclaw config get</code> redacts secrets, and reading <code>openclaw.json</code> directly shows only the reference when the token is stored as one.)</small>
       </div>
     </details>
 

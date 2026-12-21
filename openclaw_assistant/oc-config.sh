@@ -29,6 +29,7 @@ Usage: oc-config <command> [args]
   diff [n|file]        Diff a snapshot against the current config (default: newest)
   restore <n|file>     Restore a snapshot (the current config is backed up first)
   snapshot [label]     Take a snapshot right now
+  gateway-token        Print the gateway token (resolves ${VAR} / env SecretRef references)
   help                 Show this help
 
 Snapshots live in /config/.openclaw/backups and are pruned to the newest
@@ -50,7 +51,15 @@ if [ ! -f "$HELPER" ] && [ "$cmd" != "help" ] && [ "$cmd" != "-h" ] && [ "$cmd" 
   exit 1
 fi
 
+SECRET_REF="${OC_SECRET_REF:-/usr/local/lib/oc-addon/python/oc_secret_ref.py}"
+if [ ! -f "$SECRET_REF" ] && [ -f "$(dirname "$0")/oc_secret_ref.py" ]; then
+  SECRET_REF="$(dirname "$0")/oc_secret_ref.py"
+fi
+
 case "$cmd" in
+  gateway-token|token)
+    exec python3 "$SECRET_REF" gateway-token
+    ;;
   list|ls)
     exec python3 "$HELPER" list-snapshots
     ;;
