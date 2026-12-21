@@ -76,6 +76,15 @@ class TestResolve(Base):
         self.write("${OC_GW_TOKEN}", {"env": {"vars": {"OC_GW_TOKEN": TOK}}})
         self.assertEqual(self.resolve(), (TOK, ""))
 
+    def test_config_env_direct_entry(self):
+        # Codex P2: OpenClaw also reads direct env.<NAME> string entries; they win over env.vars.
+        self.write("${OC_GW_TOKEN}", {"env": {"OC_GW_TOKEN": TOK, "vars": {"OC_GW_TOKEN": "other"}}})
+        self.assertEqual(self.resolve(), (TOK, ""))
+        self.write({"source": "env", "provider": "default", "id": "OC_GW_TOKEN"}, {"env": {"OC_GW_TOKEN": TOK}})
+        self.assertEqual(self.resolve(), (TOK, ""))
+        # process environment still wins; shellEnv/vars are not variables
+        self.assertEqual(self.resolve({"OC_GW_TOKEN": "fromenv"})[0], "fromenv")
+
     def test_missing_var(self):
         self.write({"source": "env", "provider": "default", "id": "OC_GW_TOKEN"})
         tok, why = self.resolve()
@@ -141,6 +150,15 @@ class TestResolve(Base):
         self.write(omit=True)
         self.assertEqual(self.resolve({"OPENCLAW_GATEWAY_TOKEN": TOK}), (TOK, ""))
         self.assertEqual(self.resolve(), ("", "unset"))
+
+    def test_unset_fallback_uses_loaded_sources(self):
+        # Codex P2: OPENCLAW_GATEWAY_TOKEN only in the state .env or the config env block.
+        (self.dir / ".env").write_text("OPENCLAW_GATEWAY_TOKEN=" + TOK + "\n")
+        self.write(omit=True)
+        self.assertEqual(self.resolve(), (TOK, ""))
+        (self.dir / ".env").unlink()
+        self.write(omit=True, extra={"env": {"vars": {"OPENCLAW_GATEWAY_TOKEN": TOK}}})
+        self.assertEqual(self.resolve(), (TOK, ""))
 
     def test_unreadable_config(self):
         self.assertEqual(R.resolve_gateway_token(str(self.dir / "missing.json"), {}), ("", "config not readable"))

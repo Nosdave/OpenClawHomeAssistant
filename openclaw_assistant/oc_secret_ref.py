@@ -11,7 +11,7 @@ OpenClaw 2026.12.17):
 
 This module resolves only `env` references, the way the gateway does (docs/help/environment.md):
 process environment first, then the trusted global dotenv `$OPENCLAW_STATE_DIR/.env` (which
-does not override), then the config `env.vars` block (applied only if missing). A workspace or
+does not override), then the config `env` block (`env.<NAME>` and `env.vars`, applied only if missing). A workspace or
 current-directory .env is not trusted for credentials and is not read. `file`, `exec` and `store`
 references, unknown providers, an env provider whose allowlist excludes the name, malformed
 references and missing or empty values all resolve to "" with a reason; the caller then renders the
@@ -77,8 +77,15 @@ def _env_lookup(name: str, cfg: dict, config_path: str, environ) -> tuple[str, s
         v = None
     if v:
         return v, dotenv
-    vars_ = ((cfg.get("env") or {}).get("vars") or {}) if isinstance(cfg.get("env"), dict) else {}
-    v = vars_.get(name) if isinstance(vars_, dict) else None
+    # The config's env block, applied only where the variable is missing: env.vars.<NAME> and direct
+    # env.<NAME> string entries (collectConfigRuntimeEnvVars; a direct entry wins over env.vars, as in
+    # oc_migrate.config_env_for_substitution). shellEnv and vars are not variables.
+    block = cfg.get("env") if isinstance(cfg.get("env"), dict) else {}
+    direct = block.get(name) if name not in ("shellEnv", "vars") else None
+    if isinstance(direct, str) and direct:
+        return direct, "config env"
+    vars_ = block.get("vars") if isinstance(block.get("vars"), dict) else {}
+    v = vars_.get(name)
     if isinstance(v, str) and v:
         return v, "config env.vars"
     return "", ""
@@ -154,7 +161,8 @@ def resolve_gateway_token(config_path: str = "", environ=None) -> tuple[str, str
     gw = cfg.get("gateway") if isinstance(cfg.get("gateway"), dict) else {}
     auth = gw.get("auth") if isinstance(gw.get("auth"), dict) else {}
     if "token" not in auth or auth.get("token") in (None, ""):
-        v = environ.get("OPENCLAW_GATEWAY_TOKEN", "")
+        # Same sources the gateway loads (process env, state .env, config env), not only os.environ.
+        v, _src = _env_lookup("OPENCLAW_GATEWAY_TOKEN", cfg, config_path, environ)
         return (v, "") if v else ("", "unset")
     return resolve_secret_input(auth.get("token"), cfg, config_path, environ)
 

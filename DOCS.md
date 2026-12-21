@@ -107,7 +107,7 @@ oc-config gateway-token
 
 It prints the token whether `openclaw.json` holds it literally or as a reference (`"${VAR}"`, or an env SecretRef
 `{"source": "env", "provider": "default", "id": "VAR"}`), resolved the way the gateway resolves it: from the
-process environment, then `/config/.openclaw/.env`, then the config's `env.vars`. A reference with another source
+process environment, then `/config/.openclaw/.env`, then the config's `env` block (`env.<NAME>`, then `env.vars`). A reference with another source
 (`file`, `exec`, the secret store) or a variable that is not set prints nothing and exits with code 1 and the reason
 (never the value); read such a token where it is stored.
 
@@ -2243,7 +2243,7 @@ way the gateway does:
 - `"${VAR}"` or `"$VAR"`, or an env SecretRef `{"source": "env", "provider": "default", "id": "VAR"}`
   (`VAR` in capitals, digits and `_`): the value of `VAR` from the process environment, then from
   `/config/.openclaw/.env` (OpenClaw's state `.env`, which it never lets override the environment),
-  then from the config's `env.vars`. A provider named in `secrets.providers` with an `allowlist` is
+  then from the config's `env` block (`env.<NAME>`, then `env.vars`). A provider named in `secrets.providers` with an `allowlist` is
   honoured;
 - no token in the config: `OPENCLAW_GATEWAY_TOKEN` from the environment, the gateway's fallback;
 - anything else (a `file`, `exec` or secret-store reference, an unset or empty variable, a
