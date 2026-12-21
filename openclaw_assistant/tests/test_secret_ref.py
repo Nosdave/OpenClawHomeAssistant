@@ -140,6 +140,19 @@ class TestResolve(Base):
         self.write({"source": "env", "provider": "vault", "id": "OC_GW_TOKEN"}, secrets)
         self.assertEqual(self.resolve({"OC_GW_TOKEN": TOK})[0], "")
 
+    def test_builtin_default_env_provider_on_alias_collision(self):
+        # Codex P2: OpenClaw's isBuiltInDefaultSecretProviderRef: a file/exec provider named "default"
+        # does not stop an env ref to the default alias from using the built-in env provider.
+        extra = {"secrets": {"providers": {"default": {"source": "file", "path": "/x"}}}}
+        self.write("${OC_GW_TOKEN}", extra)
+        self.assertEqual(self.resolve({"OC_GW_TOKEN": TOK}), (TOK, ""))
+        self.write({"source": "env", "provider": "default", "id": "OC_GW_TOKEN"}, extra)
+        self.assertEqual(self.resolve({"OC_GW_TOKEN": TOK}), (TOK, ""))
+        # a non-default alias of another source is still refused
+        extra2 = {"secrets": {"providers": {"vault": {"source": "exec", "command": "x"}}}}
+        self.write({"source": "env", "provider": "vault", "id": "OC_GW_TOKEN"}, extra2)
+        self.assertEqual(self.resolve({"OC_GW_TOKEN": TOK})[0], "")
+
     def test_default_alias_for_shorthand(self):
         secrets = {"secrets": {"defaults": {"env": "team"},
                                "providers": {"team": {"source": "env", "allowlist": ["OTHER"]}}}}
@@ -169,7 +182,13 @@ class TestResolve(Base):
 class TestDotenv(unittest.TestCase):
     def test_parse(self):
         d = R.parse_dotenv("A=1\n export B='two words'\nC=\"x\\ny\"\nD=val # note\nE=\n#F=no\nbad line\nA=ignored\n")
-        self.assertEqual(d, {"A": "1", "B": "two words", "C": "x\ny", "D": "val", "E": ""})
+        # npm dotenv semantics: a key given twice takes the last value
+        self.assertEqual(d, {"A": "ignored", "B": "two words", "C": "x\ny", "D": "val", "E": ""})
+
+    def test_quoted_value_with_inline_comment(self):
+        # Codex P2: dotenv strips the comment before the quotes ("abc123" # gateway token -> abc123)
+        d = R.parse_dotenv('OC_GW_TOKEN="abc123" # gateway token\nS=\'s v\' # c\nU=plain#nospace\nK: colon\n')
+        self.assertEqual(d, {"OC_GW_TOKEN": "abc123", "S": "s v", "U": "plain", "K": "colon"})
 
 
 class TestCli(Base):

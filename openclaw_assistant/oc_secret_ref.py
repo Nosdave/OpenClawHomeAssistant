@@ -31,28 +31,30 @@ import sys
 ENV_ID_RE = re.compile(r"^[A-Z][A-Z0-9_]{0,127}$")
 PROVIDER_RE = re.compile(r"^[a-z][a-z0-9_-]{0,63}$")
 _SHORTHAND_RE = re.compile(r"^\$\{([A-Z][A-Z0-9_]{0,127})\}$|^\$([A-Z][A-Z0-9_]{0,127})$")
-_DOTENV_LINE_RE = re.compile(r"^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)$")
+_DOTENV_LINE_RE = re.compile(
+    r"^[ \t\f\v]*(?:export\s+)?([\w.-]+)(?:\s*=\s*?|:\s+?)"
+    r"(\s*'(?:\\'|[^'])*'|\s*\"(?:\\\"|[^\"])*\"|\s*`(?:\\`|[^`])*`|[^#\r\n]+)?\s*(?:#.*)?$",
+    re.M)
 DEFAULT_CONFIG = "/config/.openclaw/openclaw.json"
 
 
 def parse_dotenv(text: str) -> dict:
-    """Small dotenv reader: KEY=VALUE, optional `export`, single/double quotes, # comments.
-    Values are not expanded (OpenClaw's dotenv loader does not expand either)."""
+    """Port of the npm `dotenv` parser (lib/main.js `LINE`/`parse`) that OpenClaw uses for its global
+    .env (src/infra/dotenv-global-core.ts): optional `export`, `KEY=VALUE` or `KEY: VALUE`, single,
+    double or backtick quotes (multi-line allowed), a `#` comment after the value (an unquoted value
+    ends at the first `#`), `\\n`/`\\r` expanded only in double quotes, no variable expansion; a key
+    given twice takes the last value."""
     out = {}
-    for raw in text.splitlines():
-        m = _DOTENV_LINE_RE.match(raw)
-        if not m:
-            continue
-        key, val = m.group(1), m.group(2).strip()
-        if len(val) >= 2 and val[0] == val[-1] and val[0] in "\"'":
-            q, val = val[0], val[1:-1]
-            if q == '"':
-                val = val.replace("\\n", "\n").replace('\\"', '"').replace("\\\\", "\\")
-        else:
-            hash_at = val.find(" #")
-            if hash_at >= 0:
-                val = val[:hash_at].rstrip()
-        out.setdefault(key, val)
+    src = text.replace("\r\n", "\n").replace("\r", "\n")
+    for m in _DOTENV_LINE_RE.finditer(src):
+        key, val = m.group(1), (m.group(2) or "").strip()
+        quote = val[:1]
+        q = re.match(r"^(['\"`])([\s\S]*)\1$", val)
+        if q:
+            val = q.group(2)
+        if quote == '"':
+            val = val.replace("\\n", "\n").replace("\\r", "\r")
+        out[key] = val
     return out
 
 
@@ -102,10 +104,12 @@ def _env_provider_ok(provider: str, name: str, cfg: dict) -> tuple[bool, str]:
         if isinstance(allow, list) and name not in allow:
             return False, f"env provider '{provider}' allowlist excludes the name"
         return True, ""
-    if isinstance(entry, dict):
-        return False, f"provider '{provider}' is not an env provider"
+    # OpenClaw's isBuiltInDefaultSecretProviderRef: an env ref to the default alias uses the built-in
+    # env provider even when a provider of another source is configured under that alias.
     if provider == default_alias:
         return True, ""
+    if isinstance(entry, dict):
+        return False, f"provider '{provider}' is not an env provider"
     return False, f"env provider '{provider}' is not configured"
 
 
