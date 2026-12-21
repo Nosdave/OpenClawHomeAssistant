@@ -2045,16 +2045,23 @@ fi
 # and again in the background after the gateway comes up so a freshly-generated
 # token is immediately reflected in the "Open Gateway Web UI" button.
 # nginx is sent SIGHUP to reload the updated config without restarting.
+# oc_landing_token: the resolved gateway token on stdout ("" if unset or unresolvable).
+OC_SECRET_REF="/usr/local/lib/oc-addon/python/oc_secret_ref.py"
+if [ ! -f "$OC_SECRET_REF" ] && [ -f "$(dirname "$0")/oc_secret_ref.py" ]; then
+  OC_SECRET_REF="$(dirname "$0")/oc_secret_ref.py"
+fi
+oc_landing_token() {
+  python3 "$OC_SECRET_REF" landing-token || true
+}
+
 # ------------------------------------------------------------------------------
 render_landing() {
   local label="${1:-startup}"
-  # Read gateway token directly from openclaw.json (CLI redacts secrets v2026.2.22+)
+  # Gateway token for the button. openclaw.json may hold it literally or as a reference
+  # ("${VAR}", "$VAR" or an env SecretRef); oc_secret_ref resolves env references the way the
+  # gateway does and prints one NOTICE (never the value) when it cannot (CLI redacts secrets).
   local token
-  token="$(python3 -c "
-import json, os
-p = os.environ.get('OPENCLAW_CONFIG_PATH', '/config/.openclaw/openclaw.json')
-print(json.load(open(p)).get('gateway',{}).get('auth',{}).get('token',''), end='')
-" 2>/dev/null || true)"
+  token="$(oc_landing_token)"
 
   local disk_total="" disk_used="" disk_avail="" disk_pct=""
   if df -h /config >/dev/null 2>&1; then
@@ -2113,14 +2120,7 @@ fi
   CONFIG_PATH="${OPENCLAW_CONFIG_PATH:-/config/.openclaw/openclaw.json}"
   for _i in $(seq 1 24); do
     sleep 5
-    token=$(python3 -c "
-import json, os
-p='$CONFIG_PATH'
-try:
-    print(json.load(open(p)).get('gateway',{}).get('auth',{}).get('token',''), end='')
-except Exception:
-    pass
-" 2>/dev/null || true)
+    token="$(OPENCLAW_CONFIG_PATH="$CONFIG_PATH" oc_landing_token 2>/dev/null)"
     if [ -n "$token" ]; then
       render_landing post-onboard
       break
