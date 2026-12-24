@@ -13,14 +13,17 @@ file, its sha256 before and after, and a unified diff (one file per diff, paths 
 
 The optional "region" is a module marker line that must be in exactly that one dist file
 ("//!<source path>" from 2026.11.10, "//#region <source path>" before), of all .mjs, .js and .cjs
-files below dist/. An empty "patches" list
+files below dist/. A second copy of the module is refused unless the entry lists it, with its stock
+sha256, in "unpatched_copies" ({"dist/<path>": "<sha256>"}): a copy reviewed as not needing the patch
+(for example a setup probe that never runs the patched code path) stays stock, and a changed copy
+fails the build until it is reviewed again. An empty "patches" list
 states that this OpenClaw version needs none. Lines are separated by "\\n" only, in the dist files
 and in the diffs (derive diffs with `diff -u` or `git diff --no-index`). A dist file may lack the
 final newline (most chunks of the 2026.11.10 dist do): a hunk that ends at such a last line must
 carry diff's "\\ No newline at end of file" after it, and the patched file keeps or drops the final
 newline as the new side says. Every check fails the build instead of skipping a patch: another
 OpenClaw version, a missing, empty or re-packed file, a region that is not in exactly that one
-file, a hunk whose context is not at the stated line (no offset, no fuzz), a no-newline marker that
+file (apart from the listed unpatched copies, each of them unchanged), a hunk whose context is not at the stated line (no offset, no fuzz), a no-newline marker that
 does not match the file, or a result that is not byte-identical to patched_sha256. All checks,
 including `node --check` of the patched files, run before the first file is replaced.
 OpenClaw's content inventory (dist/postinstall-content-inventory.json) and the chunk hashes in
@@ -198,6 +201,13 @@ def load_manifest(patch_dir):
         seen.add(e["file"])
         if os.path.basename(e["diff"]) != e["diff"]:
             raise PatchError(f"diff name {e['diff']!r} must be a plain file name")
+        copies = e.get("unpatched_copies", {})
+        if not isinstance(copies, dict) or (copies and not e.get("region")):
+            raise PatchError(f"manifest entry {e['name']!r}: unpatched_copies must be an object, with a region")
+        for rel, digest in copies.items():
+            safe_rel(rel)
+            if rel == e["file"] or not isinstance(digest, str) or not re.fullmatch(r"[0-9a-f]{64}", digest):
+                raise PatchError(f"manifest entry {e['name']!r}: bad unpatched copy {rel!r}")
     return man
 
 
@@ -335,9 +345,16 @@ def apply_all(pkg, patch_dir, node_check=True, log=print):
         rel = e["file"]
         path = os.path.join(pkg, rel)
         if e.get("region"):
+            copies = e.get("unpatched_copies", {})
             hits = regions[e["region"]]
-            if hits != [rel]:
-                raise PatchError(f"{e['name']}: region {e['region']!r} is in {hits or 'no file'}, expected {rel}")
+            if sorted(hits) != sorted([rel, *copies]):
+                raise PatchError(f"{e['name']}: region {e['region']!r} is in {hits or 'no file'}, expected {rel}"
+                                 + (f" and the unpatched copies {sorted(copies)}" if copies else ""))
+            for crel, digest in sorted(copies.items()):
+                cdata, _cst = read_regular(os.path.join(pkg, crel))
+                if sha256(cdata) != digest:
+                    raise PatchError(f"{e['name']}: unpatched copy {crel} changed (sha256 {sha256(cdata)}): "
+                                     "review whether it needs the patch")
         data, st = read_regular(path)
         if sha256(data) != e["stock_sha256"]:
             raise PatchError(f"{e['name']}: {rel} is not the stock file (sha256 {sha256(data)})")
