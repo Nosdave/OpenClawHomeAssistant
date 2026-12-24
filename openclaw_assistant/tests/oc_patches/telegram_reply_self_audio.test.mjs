@@ -7,7 +7,7 @@
 // reply chains (no bot token, no network, no gateway). No runtime dependencies; Node 22 or 24.
 // In a container of the image (the version is read from the package):
 //   node --test tests/oc_patches/telegram_reply_self_audio.test.mjs
-// or against an unpacked package (2026.10.4, 2026.11.4, 2026.11.11, 2026.11.13, 2026.12.3, 2026.12.4, 2026.12.5, 2026.12.10, 2026.12.14, 2026.12.16, 2026.12.17 or 2026.12.18) patched by oc_dist_patch.py:
+// or against an unpacked package (2026.10.4, 2026.11.4, 2026.11.11, 2026.11.13, 2026.12.3, 2026.12.4, 2026.12.5, 2026.12.10, 2026.12.14, 2026.12.16, 2026.12.17, 2026.12.18 or 2026.12.19) patched by oc_dist_patch.py:
 //   OC_DIST=<copy>/dist node --test tests/oc_patches/telegram_reply_self_audio.test.mjs
 // Negative control: OC_DIST=<stock package>/dist makes the bot-audio cases fail (stock merges the bot's audio).
 import fs from 'node:fs';
@@ -31,6 +31,7 @@ const CHUNKS = {
   '2026.12.16': 'bot-message-DrEemrQc.mjs',
   '2026.12.17': 'bot-message-BwG1x7x1.mjs',
   '2026.12.18': 'bot-message-C3vA_6vw.mjs',
+  '2026.12.19': 'bot-message-CiGYWLES.mjs',
 };
 // Where the sliced code is and what its names are. From 2026.11.10 the dist is minified: the locals of
 // buildTelegramInboundContextPayload are single letters, and the media-kind set lives in another chunk (the
@@ -124,6 +125,14 @@ const LAYOUT = {
   // in the same function shifted them).
   '2026.12.18': {
     helpers: [['send-outbound-wUfybR2R.mjs', 'const TELEGRAM_MEDIA_KINDS=', 'function parseStickerMetadata('],
+      [null, 'function resolveReplyChainMediaType(', 'async function buildTelegramInboundContextPayload(']],
+    statements: ['const Oe=X[0];', 'const Pe='],
+    names: { primaryCtx: 'n', visibleReplyChain: 'X', visibleReplyTarget: 'q', replyMedia: 'a', allMedia: 'i',
+      audioTranscribedMediaIndex: 'V', replyMediaFacts: 'je', replyBody: 'Ne' },
+  },
+  // 2026.12.19: the module and its locals are unchanged from 2026.12.18 (only chunk names differ).
+  '2026.12.19': {
+    helpers: [['send-outbound-B_cM_tbw.mjs', 'const TELEGRAM_MEDIA_KINDS=', 'function parseStickerMetadata('],
       [null, 'function resolveReplyChainMediaType(', 'async function buildTelegramInboundContextPayload(']],
     statements: ['const Oe=X[0];', 'const Pe='],
     names: { primaryCtx: 'n', visibleReplyChain: 'X', visibleReplyTarget: 'q', replyMedia: 'a', allMedia: 'i',

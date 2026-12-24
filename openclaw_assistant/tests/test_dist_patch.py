@@ -263,6 +263,45 @@ class RefusalTests(DistPatchCase):
         self.run_patch()
         self.assertEqual((self.pkg / "dist/thing-BBBBBBBB.mjs").read_text(), STOCK.replace("30", "365"))
 
+    def write_probe_copy(self):
+        rel = "dist/extensions/x/.setup/probe-DDDDDDDD.mjs"
+        (self.pkg / rel).parent.mkdir(parents=True, exist_ok=True)
+        self.write(rel, "x\n" + REGION + "\nconst probe = 1;\n")
+        return rel, sha((self.pkg / rel).read_bytes())
+
+    def add_patch_with_copies(self, copies):
+        entry = self.add_patch(STOCK.replace("30", "365"))
+        entry["unpatched_copies"] = copies
+        (self.patches / "manifest.json").write_text(json.dumps({"openclaw_version": "2026.10.4", "patches": [entry]}))
+
+    def test_listed_unpatched_copy_stays_stock(self):
+        # 2026.12.19: the Telegram setup probe carries its own copy of fetch-transport.ts (getMe only)
+        rel, digest = self.write_probe_copy()
+        before = (self.pkg / rel).read_bytes()
+        self.add_patch_with_copies({rel: digest})
+        self.run_patch()
+        self.assertEqual((self.pkg / "dist/thing-BBBBBBBB.mjs").read_text(), STOCK.replace("30", "365"))
+        self.assertEqual((self.pkg / rel).read_bytes(), before)
+
+    def test_changed_unpatched_copy_is_refused(self):
+        rel, _digest = self.write_probe_copy()
+        self.add_patch_with_copies({rel: "0" * 64})
+        self.assert_refused("unpatched copy dist/extensions/x/.setup/probe-DDDDDDDD.mjs changed")
+
+    def test_listed_copy_must_carry_the_region(self):
+        # a listed copy that no longer holds the module: the listing is stale, refuse
+        rel, digest = self.write_probe_copy()
+        self.add_patch_with_copies({rel: digest, "dist/other-CCCCCCCC.mjs": sha(b"export const o = 1;\n")})
+        self.assert_refused("and the unpatched copies")
+
+    def test_bad_unpatched_copies(self):
+        for copies in ([], {"dist/thing-BBBBBBBB.mjs": "1" * 64}, {"dist/x.mjs": "short"}, {"../x.mjs": "1" * 64}):
+            with self.subTest(copies=copies):
+                self.add_patch_with_copies(copies)
+                with self.assertRaises(P.PatchError):
+                    self.run_patch()
+                self.assert_untouched()
+
     def test_diff_names_must_match_file(self):
         new = STOCK.replace("30", "365")
         self.add_patch(new, diff=udiff("dist/other-CCCCCCCC.mjs", STOCK, new))
@@ -556,7 +595,7 @@ class MainTests(DistPatchCase):
 # OpenClaw fixed it, is a deliberate edit here (with the reason in CHANGELOG.md).
 _HOTFIX_2026_10 = {"memory-search-half-life", "telegram-voice-text-first", "telegram-delivery-live-custody",
                    "telegram-notice-live-guard", "telegram-fetch-fresh-audio",
-                   "telegram-reply-self-audio"}  # TG-20261112, not fixed upstream through 2026.12.18
+                   "telegram-reply-self-audio"}  # TG-20261112, not fixed upstream through 2026.12.19
 # 2026.11.4 keeps all six: its own live-send guard (hasActiveDirectPendingFinalDelivery, cf9a023c222a) ends at the
 # custody release, before the canonical settlement, so telegram-delivery-live-custody and telegram-notice-live-guard
 # stay (openclaw/openclaw#154417 is not in 2026.11.4); the other four regions are unchanged from 2026.11.3.
@@ -587,6 +626,8 @@ _HOTFIX_2026_10 = {"memory-search-half-life", "telegram-voice-text-first", "tele
 # byte-identical to 2026.12.16 apart from chunk names.
 # 2026.12.18 keeps the same four: none is fixed upstream; three patched modules are unchanged apart from chunk names,
 # and in the reply-chain module only the minified locals were renamed, so that patch makes the same edits with the new names.
+# 2026.12.19 keeps the same four: none is fixed upstream, and the four patched modules are unchanged from 2026.12.18 apart
+# from chunk names (the Telegram setup probe's own copy of fetch-transport.ts only calls getMe and stays unpatched).
 _HOTFIX_2026_11_10 = (_HOTFIX_2026_10 - {"telegram-delivery-live-custody", "telegram-notice-live-guard"}) | {
     "doctor-restore-env-refs-deferral"}
 _HOTFIX_2026_12 = _HOTFIX_2026_11_10 - {"doctor-restore-env-refs-deferral"}
@@ -602,7 +643,8 @@ EXPECTED_PATCHES = {
     "2026.12.14": _HOTFIX_2026_12,  # 0.5.99-full5 (the version 0.5.99-full6 updates from): rollback, emergency builds
     "2026.12.16": _HOTFIX_2026_12,  # 0.5.99-full6 (the version 0.5.99-full7 updates from): rollback, emergency builds
     "2026.12.17": _HOTFIX_2026_12,  # 0.5.99-full7 (the version 0.5.99-full8 updates from): rollback, emergency builds
-    "2026.12.18": _HOTFIX_2026_12,  # the image default (Dockerfile ARG OPENCLAW_VERSION), from 0.5.99-full8
+    "2026.12.18": _HOTFIX_2026_12,  # 0.5.99-full8 (the version 0.5.99-full9 updates from): rollback, emergency builds
+    "2026.12.19": _HOTFIX_2026_12,  # the image default (Dockerfile ARG OPENCLAW_VERSION), from 0.5.99-full9
 }
 # Telegram patches whose regression tests are one file for all versions (it maps each version to the patched chunk)
 # instead of a part of tests/oc_patches/telegram_hotfix_<version>.test.mjs.
@@ -619,7 +661,8 @@ GATEWAY_PATH_TESTS = {"2026.11.11": "plugin-node-capability-C3FKPhfC.mjs",
                       "2026.12.14": "plugin-node-capability-Bm6dJr_K.mjs",  # the module is byte-identical to 2026.12.10
                       "2026.12.16": "plugin-node-capability-Bm6dJr_K.mjs",  # the chunk is byte-identical to 2026.12.14
                       "2026.12.17": "plugin-node-capability-Bm6dJr_K.mjs",  # and again
-                      "2026.12.18": "plugin-node-capability-BFk_C7G2.mjs"}  # new chunk name, the module is unchanged
+                      "2026.12.18": "plugin-node-capability-BFk_C7G2.mjs",  # new chunk name, the module is unchanged
+                      "2026.12.19": "plugin-node-capability-BFk_C7G2.mjs"}  # byte-identical to 2026.12.18
 GATEWAY_PATH_GUARD = b"/^\\/(?:\\/|%2f|%5c)/i.test("  # the minified guard from 2026.11.10 (plugin-node-capability.ts:344)
 
 
