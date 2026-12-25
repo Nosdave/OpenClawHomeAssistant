@@ -33,8 +33,11 @@ RECOVERY_IMAGE_1221 = re.compile(
 
 
 class Caps1221Tests(unittest.TestCase):
-    def test_same_caps_as_2026_12_19(self):
-        self.assertEqual(C.runtime_caps(RT), C.runtime_caps("2026.12.19"))
+    def test_caps_as_2026_12_19_plus_dreaming_retired(self):
+        """Only dreaming_retired (2026.12.20+) differs from 2026.12.19."""
+        old, new = C.runtime_caps("2026.12.19"), C.runtime_caps(RT)
+        self.assertEqual({k for k in new if new[k] != old.get(k)}, {"dreaming_retired"})
+        self.assertTrue(new["dreaming_retired"])
         self.assertTrue(C.runtime_caps(RT)["cron_unbound_chat_account"])
         self.assertFalse(C.runtime_caps(RT)["cron_refusal"])
 
