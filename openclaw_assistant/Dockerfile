@@ -36,21 +36,21 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 
 # Install Node.js 24 LTS from NodeSource.
 # OpenClaw's package.json engines: >=24.16.0 <25 || >=26.1.0 for 2026.10.4 and
-# again from 2026.10.10 (also 2026.11.1, 2026.11.3, 2026.11.4, 2026.11.10 to 2026.11.13 and 2026.12.2 to 2026.12.19), which only
+# again from 2026.10.10 (also 2026.11.1, 2026.11.3, 2026.11.4, 2026.11.10 to 2026.11.13 and 2026.12.2 to 2026.12.21), which only
 # recommends the security releases below (openclaw/openclaw#186589); 2026.10.6 to 2026.10.9
 # required them.
 # On an older Node OpenClaw refuses to run or tries to install another Node.
-# The image requires >=24.24.0 <25 || >=26.15.1, the security floor OpenClaw 2026.12.19 recommends (unchanged from 2026.12.16 to 2026.12.18)
+# The image requires >=24.24.0 <25 || >=26.15.1, the security floor OpenClaw 2026.12.21 recommends (unchanged from 2026.12.16)
 # (node-version.mjs NODE_SECURITY_RELEASE_FLOORS; below it every CLI run prints "openclaw: SECURITY
 # WARNING: Node.js <v> is below the recommended security patch level"): the December 9, 2026 Node
 # security releases (24.24.0, 26.15.0; 26.15.1 also fixes the JSON.parse memory corruption
 # CVE-2026-143945 of the 26.x line). They include the October 2026 releases (>=24.22.1, >=26.12.1),
 # which reject TLS chains signed with the compromised certificate keys and are the remedy OpenClaw
-# 2026.10.10 to 2026.12.19 name when Node's SQLite fails its WAL-safety check (node-sqlite.mjs is
+# 2026.10.10 to 2026.12.21 name when Node's SQLite fails its WAL-safety check (node-sqlite.mjs is
 # unchanged from 2026.11.3 to 2026.11.4, and from 2026.11.5 its probe is in node-sqlite-capabilities.mjs
-# behind the same exports; 2026.11.10 to 2026.12.19 have the same two files). From 2026.11.10 OpenClaw
+# behind the same exports; 2026.11.10 to 2026.12.21 have the same two files). From 2026.11.10 OpenClaw
 # also checks the release floors on every start (openclaw.mjs:68, :69 in 2026.12.16, unchanged from
-# 2026.12.2; :67, :79 in 2026.12.17, openclaw.mjs unchanged in 2026.12.18 and 2026.12.19): below them it reuses a patched Node it finds installed, but never downloads one. That
+# 2026.12.2; :67, :79 in 2026.12.17, openclaw.mjs unchanged in 2026.12.18 to 2026.12.21): below them it reuses a patched Node it finds installed, but never downloads one. That
 # never happens on this image. NodeSource's node_24.x repository installs the newest 24.x.
 # Use explicit keyring + apt source instead of setup_24.x pipe script for deterministic builds.
 RUN mkdir -p /etc/apt/keyrings \
@@ -169,21 +169,22 @@ USER root
 #   NPM_BEFORE            npm resolves every dependency as of this UTC time.
 #                         openclaw ships no npm-shrinkwrap.json, so this limits
 #                         dependency drift between rebuilds. Must be after the
-#                         publish times of the pins (openclaw@2026.12.19,
-#                         2026-12-23T23:33:40.180Z, its newest exact dependency
-#                         @openclaw/ai@2026.12.19 2026-12-23T23:15:43.570Z; every package of the
+#                         publish times of the pins (openclaw@2026.12.21,
+#                         2026-12-25T12:59:26.515Z, its newest exact dependency
+#                         @openclaw/ai@2026.12.21 2026-12-25T12:42:06.245Z; every package of the
 #                         resolved tree, with node-llama-cpp and mcporter, must be
 #                         older, which only the image build shows;
-#                         @openclaw/brave-plugin@2026.12.19 22:55:48Z is
-#                         installed at runtime by run.sh, @openclaw/codex@2026.12.19
-#                         22:59:58Z and @openclaw/acpx@2026.12.19 22:56:29Z by
+#                         @openclaw/brave-plugin@2026.12.21 12:11:08Z is
+#                         installed at runtime by run.sh, @openclaw/codex@2026.12.21
+#                         12:14:25Z and @openclaw/acpx@2026.12.21 12:10:24Z by
 #                         OpenClaw's doctor or oc-upgrade plugins-sync; all three
 #                         are checked here only for existence). Against
-#                         2026.12.18, openclaw@2026.12.19 changes the exact
-#                         dependencies @openclaw/ai and @openclaw/fs-safe (0.28.2 ->
-#                         0.29.1, with its native optional packages; acpx 0.26.0
-#                         stays, @openclaw/codex 2026.12.19 moves @openai/codex to
-#                         0.180.0). Keep the
+#                         2026.12.19 (2026.12.20 was skipped), openclaw@2026.12.21
+#                         changes the exact dependencies @openclaw/ai, @google/genai
+#                         (2.32.0 -> 3.9.0) and playwright-core (1.64.1 -> 1.66.0) and
+#                         adds markdown-it-emoji 3.1.0, music-metadata 12.8.5 and the
+#                         optional @openclaw/beam-clean-* 0.3.2 (all published before
+#                         2026-12-11; acpx 0.26.0 and @openai/codex 0.180.0 stay). Keep the
 #                         exact value the release image is rehearsed and built with: a
 #                         different cutoff can resolve a different transitive tree.
 # Earlier pin, for an image of the current add-on with OpenClaw 2026.10.4 (emergency builds
@@ -257,9 +258,14 @@ USER root
 #     2026.12.19, so no migration either way; see DOCS.md for what a rollback needs): --build-arg OPENCLAW_VERSION=2026.12.18
 #     --build-arg NPM_BEFORE=2026-12-22T17:31:00Z (openclaw@2026.12.18 2026-12-22T17:30:59.406Z,
 #     @openclaw/ai 16:30:33Z; oc-patches/2026.12.18/ stays for it; its global acpx CLI was 0.26.0).
-ARG OPENCLAW_VERSION=2026.12.19
+#   2026.12.19 (0.5.99-full9, the version 0.5.99-full10 updates from; schemas 42/48 like
+#     2026.12.21, so no migration either way; see DOCS.md for what a rollback needs):
+#     --build-arg OPENCLAW_VERSION=2026.12.19 --build-arg NPM_BEFORE=2026-12-23T23:34:00Z
+#     (openclaw@2026.12.19 2026-12-23T23:33:40.180Z, @openclaw/ai 23:15:43Z; oc-patches/2026.12.19/
+#     stays for it; its global acpx CLI was 0.26.0). 2026.12.20 was skipped.
+ARG OPENCLAW_VERSION=2026.12.21
 ARG BRAVE_PLUGIN_VERSION=${OPENCLAW_VERSION}
-ARG NPM_BEFORE=2026-12-23T23:34:00Z
+ARG NPM_BEFORE=2026-12-25T13:00:00Z
 # Repeated here (cheap) so this part of the build also checks the Node range
 # when it is built on top of another base.
 RUN node -e 'const[a,b,c]=process.versions.node.split(".").map(Number);if(!((a===24&&b>=24)||(a===26&&(b>15||b===15&&c>=1))||a>26)){console.error("Node "+process.versions.node+" does not satisfy >=24.24.0 <25 || >=26.15.1");process.exit(1)}'
@@ -306,21 +312,22 @@ RUN npm config set fund false && npm config set audit false \
 # last line carries diff's "\ No newline at end of file" marker.
 #  - memory search half-life 365 days: OpenClaw hard-codes the temporal-decay half-life of memory
 #    search at 30 days (dist/memory-search-*.mjs, the module after //!src/agents/memory-search.ts;
-#    no config key, doctor removes the old ones; still so in 2026.12.19). 2026.10.4 checks minScore
+#    no config key, doctor removes the old ones; still so in 2026.12.21). 2026.10.4 checks minScore
 #    0.35 after the decay, so dated memory notes older than ~45 days can never be found; from
 #    2026.10.10 minScore is checked before the decay (openclaw/openclaw#168692) and the half-life only
 #    sets the ranking (and with it which eligible hits fit into the returned maxResults, default 6).
 #  - Telegram hotfix TG-20261023 (send-, fetch-*.mjs; on 2026.10.4 and 2026.11.4 also lifecycle-
 #    and the notice chunk): long voice replies send their text first, voice/audio uploads on a fresh
-#    connection without replay. The third part (no "couldn't confirm" notice while a reply is still
-#    being delivered) is fixed upstream from 2026.11.5 (openclaw/openclaw#154417, also in 2026.12.19):
-#    oc-patches/2026.11.11, 2026.11.13, 2026.12.3 to 2026.12.5, 2026.12.10, 2026.12.14 and 2026.12.16 to 2026.12.19 have no lifecycle or notice
+#    connection without replay (2026.12.21 rewrote the media sending, openclaw/openclaw#230835; the
+#    text-first patch is re-implemented on it, only for a single voice item with follow-up text).
+#    The third part (no "couldn't confirm" notice while a reply is still being delivered) is fixed upstream from 2026.11.5 (openclaw/openclaw#154417, also in 2026.12.21):
+#    oc-patches/2026.11.11, 2026.11.13, 2026.12.3 to 2026.12.5, 2026.12.10, 2026.12.14, 2026.12.16 to 2026.12.19 and 2026.12.21 have no lifecycle or notice
 #    patch. From 2026.11.13
 #    OpenClaw itself retries a fresh-connection send whose connection was reset before the request
 #    started (extensions/telegram/src/fetch.ts); with the patch that covers voice/audio uploads too.
 #  - Telegram hotfix TG-20261112 (bot-message-*.mjs): voice/audio of the bot's own replied-to
 #    messages is no longer merged into the user's turn media (the bot's other media and all user media
-#    unchanged). Not fixed upstream in 2026.12.19.
+#    unchanged). Not fixed upstream in 2026.12.21.
 #  - doctor-restore-env-refs-deferral (automatic-config-repair-*.mjs, from 2026.11.10): doctor's config
 #    repair after its codex refresh restored the ${VAR} templates outside the plan's plugin deferral
 #    scope and loaded codex's unprepared setup code ("Plugin codex Doctor source must be prepared
@@ -328,11 +335,11 @@ RUN npm config set fund false && npm config set audit false \
 #    and every retry failed the same way. The patch runs that restore in the same scope as the
 #    preparation, migration and validation around it (oc-patches/2026.11.11 and 2026.11.13).
 #    2026.12.3 fixes it itself (openclaw/openclaw#211459, 709753704e0: the same move of the restore
-#    into withPluginContracts), so oc-patches/2026.12.3 to 2026.12.5, 2026.12.10, 2026.12.14 and 2026.12.16 to 2026.12.19 have no doctor patch; 2026.12.2 still needed it.
+#    into withPluginContracts), so oc-patches/2026.12.3 to 2026.12.5, 2026.12.10, 2026.12.14, 2026.12.16 to 2026.12.19 and 2026.12.21 have no doctor patch; 2026.12.2 still needed it.
 # No backport of openclaw/openclaw#190863 (capability-scoped gateway paths with an ambiguous
-# remainder, //, %2f or %5c): 2026.11.4, 2026.11.11, 2026.11.13, 2026.12.3 to 2026.12.5, 2026.12.10, 2026.12.14 and 2026.12.16 to 2026.12.19 carry it (d4c687ac8c97
+# remainder, //, %2f or %5c): 2026.11.4, 2026.11.11, 2026.11.13, 2026.12.3 to 2026.12.5, 2026.12.10, 2026.12.14, 2026.12.16 to 2026.12.19 and 2026.12.21 carry it (d4c687ac8c97
 # from 2026.11.10; the gateway answers 400). tests/oc_patches/gateway_capability_path_<version>.test.mjs
-# (2026.11.11, 2026.11.13, 2026.12.3 to 2026.12.5, 2026.12.10, 2026.12.14, 2026.12.16 to 2026.12.19) check the stock function.
+# (2026.11.11, 2026.11.13, 2026.12.3 to 2026.12.5, 2026.12.10, 2026.12.14, 2026.12.16 to 2026.12.19, 2026.12.21) check the stock function.
 COPY oc_dist_patch.py /usr/local/lib/oc-addon/oc_dist_patch.py
 COPY oc-patches/ /usr/local/lib/oc-addon/oc-patches/
 RUN set -eu; \
@@ -367,7 +374,7 @@ RUN set -eu; \
 # ACP / ACPX harness: lets OpenClaw drive external coding agents (Codex, Claude Code)
 # via the Agent Client Protocol. The agent authenticates Anthropic + OpenAI via OAuth
 # (not API keys), so the harness must ship in the image. Codex is NOT bundled in
-# OpenClaw (2026.7.35 to 2026.12.19): it is the external @openclaw/codex plugin, and
+# OpenClaw (2026.7.35 to 2026.12.21): it is the external @openclaw/codex plugin, and
 # Brave and acpx are external plugins too; plugins live in the persistent state
 # (/config/.openclaw/npm/projects). acpx + the Claude Code CLI cover the
 # OAuth/ACP path. acpx auto-downloads the codex-acp / claude-agent-acp adapters
@@ -375,7 +382,7 @@ RUN set -eu; \
 # pinned acpx library (2026.10.4: 0.19.1, 2026.10.10 to 2026.11.4: 0.19.4, 2026.11.10 to
 # 2026.12.14: 0.21.1, from 2026.12.15: 0.26.0), not this CLI; the CLI is aligned with it (0.26.0,
 # published 2026-12-14, node >=22.13.0; npm latest is 0.27.1). The Codex app-server and its ACP
-# adapter come with @openclaw/codex (@openai/codex 0.180.0 from 2026.12.19; 0.179.0 in 2026.12.16 to 2026.12.18, 0.178.0 in 2026.12.14)
+# adapter come with @openclaw/codex (@openai/codex 0.180.0 from 2026.12.19, also 2026.12.21; 0.179.0 in 2026.12.16 to 2026.12.18, 0.178.0 in 2026.12.14)
 # and @openclaw/acpx (@agentclientprotocol/codex-acp 2.3.0, claude-agent-acp 0.99.1), not with this
 # image.
 # Pinned (not floating) so an image rebuild cannot silently change the harness.

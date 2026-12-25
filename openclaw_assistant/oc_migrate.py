@@ -1825,7 +1825,7 @@ def _workshop_plugin_pin(cfg):
 
 
 def apply_pins(cfg, ledgered_paths, retires_skill_proposals=False, heartbeat_retired=False,
-               skill_workshop_plugin=False):
+               skill_workshop_plugin=False, dreaming_retired=False):
     """§7.9: write each pin only where its leaf key is absent; never re-apply a ledgered path.
 
     retires_skill_proposals: the bundled OpenClaw has no Skill Workshop proposals any more (runtime_caps, 2026.10.10+),
@@ -1835,6 +1835,8 @@ def apply_pins(cfg, ledgered_paths, retires_skill_proposals=False, heartbeat_ret
     skill_workshop_plugin_config, 2026.11.10+): no skills.workshop.* key is written (the schema has none); a pin with
     "moved_to" is written there instead, its earlier path counts as ledgered too, and _workshop_plugin_pin decides
     whether meta.migrations.skillWorkshopPlugin is written with it (then also listed in `written`).
+    dreaming_retired (runtime_caps, 2026.12.20+): Dreaming is gone and plugins.entries.memory-core.config.dreaming is a
+    legacy key that doctor removes, so the dreaming pin is not written.
     Returns (new_cfg, written[{path, value}], skipped[{path, reason}]) with reasons
     "ledgered", "already-set", "parent-not-dict" or "condition:<text>".
     """
@@ -1853,6 +1855,8 @@ def apply_pins(cfg, ledgered_paths, retires_skill_proposals=False, heartbeat_ret
             skipped.append({"path": path, "reason": "ledgered"})
             continue
         why = _pin_condition(new, pin["cond"], retires_skill_proposals, heartbeat_retired)
+        if why is None and dreaming_retired and parts[:5] == ["plugins", "entries", "memory-core", "config", "dreaming"]:
+            why = "Dreaming was retired in this OpenClaw version (doctor removes its settings)"
         if why is None and workshop and old_path is None:
             why = "skills.workshop moved to plugins.entries.skill-workshop.config in this OpenClaw version"
         if why is None and old_path is not None:

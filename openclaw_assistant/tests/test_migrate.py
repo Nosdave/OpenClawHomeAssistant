@@ -1295,6 +1295,20 @@ class TestPins(unittest.TestCase):
         new, _w, _s = m.apply_pins(cfg, set())
         self.assertEqual(new["agents"]["defaults"]["heartbeat"], {"agentId": "main", "target": "none"})
 
+    def test_dreaming_pin_skipped_when_dreaming_retired(self):
+        """full10: OpenClaw 2026.12.20+ retired Dreaming; plugins.entries.memory-core.config.dreaming is a legacy key
+        there that doctor removes, so a from-7x migration must not write it back after doctor."""
+        self.assertTrue(_caps("2026.12.21")["dreaming_retired"])
+        self.assertFalse(_caps("2026.12.19")["dreaming_retired"])
+        path = "plugins.entries.memory-core.config.dreaming.enabled"
+        new, written, skipped = m.apply_pins({}, set(), dreaming_retired=True)
+        self.assertNotIn("memory-core", new.get("plugins", {}).get("entries", {}))
+        self.assertEqual(self.skipped(skipped)[path],
+                         "condition:Dreaming was retired in this OpenClaw version (doctor removes its settings)")
+        self.assertNotIn(path, [x["path"] for x in written])
+        new, written, _s = m.apply_pins({}, set())
+        self.assertFalse(new["plugins"]["entries"]["memory-core"]["config"]["dreaming"]["enabled"])
+
     def test_approval_policy_pin_skipped_when_proposals_retired(self):
         """full5: OpenClaw 2026.10.10+ has no Skill Workshop proposals (strict skills.workshop schema, doctor removes
         approvalPolicy); the pin is skipped there and written as before on 2026.10.4."""

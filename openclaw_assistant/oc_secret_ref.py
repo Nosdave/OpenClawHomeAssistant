@@ -3,7 +3,7 @@
 
 The landing page button ("Open Gateway Web UI") needs the gateway token. OpenClaw lets
 `gateway.auth.token` be a literal string or a reference (docs/gateway/secrets/secretref-contract.md,
-OpenClaw 2026.12.17 to 2026.12.19):
+OpenClaw 2026.12.17 to 2026.12.21):
 
   - a SecretRef object  {"source": "env", "provider": "default", "id": "OPENCLAW_GATEWAY_TOKEN"}
   - the shorthand strings "${VAR}" and "$VAR" (env source, default provider); any other string,

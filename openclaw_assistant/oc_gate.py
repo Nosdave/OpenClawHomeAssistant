@@ -921,7 +921,7 @@ _OC_VERSION = r"\d{4}\.\d{1,2}\.\d{1,3}(?:-[0-9A-Za-z][0-9A-Za-z.]{0,40})?"
 # that start's rollback uses the copies, and outside a release trial (which the add-on never runs) nothing removes them:
 # full plaintext copies of the state and agent databases. They count as startup generations here (deleted after a
 # healthy start, cleanup D2), with the -wal/-shm a later reader leaves beside them. 2026.12.9 removed the capture again
-# (2026.12.10 to 2026.12.19 write no .convergence copies); the pattern stays for leftovers of a 2026.12.6 to 2026.12.8 start.
+# (2026.12.10 to 2026.12.21 write no .convergence copies); the pattern stays for leftovers of a 2026.12.6 to 2026.12.8 start.
 _OC_BUILD = _OC_VERSION + r"(?:-release-[0-9a-f]{7,40}-\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}(?:\.\d{1,3})?Z)?"
 STARTUP_GENERATION_RE = re.compile(r"[^/]{1,240}\.pre-(" + _OC_BUILD + r")(?:\.convergence)?(?:-wal|-shm|-journal)?")
 STARTUP_UPGRADE_LOG_RE = re.compile(r"state-upgrade-" + _OC_VERSION + r"\.log")  # in <state>/logs/
@@ -4953,7 +4953,8 @@ class Gate:
         new_cfg, written, skipped = M.apply_pins(base, set(ledgered),
                                                  retires_skill_proposals=self.caps()["retires_skill_proposals"],
                                                  heartbeat_retired=self.caps()["heartbeat_retired"],
-                                                 skill_workshop_plugin=self.caps()["skill_workshop_plugin_config"])
+                                                 skill_workshop_plugin=self.caps()["skill_workshop_plugin_config"],
+                                                 dreaming_retired=self.caps()["dreaming_retired"])
         try:
             self.write_config(new_cfg)
         except ValueError as exc:
@@ -5579,7 +5580,7 @@ def single_chat_sender(cfg):
     return next(iter(found)) if len(found) == 1 else None
 
 
-# The doctor note and the commands.ownerAllowFrom authority as checked here: verified in 2026.11.13 to 2026.12.19.
+# The doctor note and the commands.ownerAllowFrom authority as checked here: verified in 2026.11.13 to 2026.12.21.
 # From 2026.12.11 (#214849): approving a CLI channel pairing no longer makes the sender the first command owner; only
 # `openclaw pairing approve <channel> <code> --owner` does, and only while no owner is configured. The WARN's
 # `openclaw config set commands.ownerAllowFrom` works on every version.
@@ -10516,7 +10517,7 @@ def _status_delegation():
 
 # OpenClaw's own copies of openclaw.json beside it: the rotation of every config write (.bak, .bak.1 to .bak.4) and
 # the last config a gateway started with (.last-good). Up to 2026.12.14, `openclaw secrets apply` (the migration of
-# literal keys to SecretRefs) rotated the config with the literal keys into .bak; 2026.12.16 to 2026.12.19 write no backup during
+# literal keys to SecretRefs) rotated the config with the literal keys into .bak; 2026.12.16 to 2026.12.21 write no backup during
 # that migration and only warns about older copies (openclaw/openclaw#217380, secrets/apply.ts warnAboutConfigCopies).
 CONFIG_BACKUP_SUFFIXES = (".bak", ".bak.1", ".bak.2", ".bak.3", ".bak.4", ".last-good")
 _ENV_TEMPLATE_RE = re.compile(r"\$\{[A-Z][A-Z0-9_]*\}")
