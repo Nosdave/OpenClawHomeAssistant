@@ -2251,13 +2251,22 @@ config-copy warning of `openclaw secrets apply`, the env lookup and SecretRef ru
 - **Cost change for direct Anthropic API-key chats** with `contextPruning.mode: "cache-ttl"`: old
   tool results stay until compaction instead of being cleared at Anthropic (#232350);
   `agents.defaults.contextPruning.anthropicToolClearing: true` restores the old behaviour.
-- **Dreaming is retired** (memory-core and memory-lancedb): OpenClaw no longer promotes short-term
-  memories into `MEMORY.md` or `USER.md`. Doctor removes `plugins.entries.<plugin>.config.dreaming`
+- **Dreaming is retired** (memory-core and memory-lancedb; openclaw/openclaw#222218, whose
+  stated reasons are that Dreaming promoted almost nothing in practice and that turning it off would
+  still leave its scheduler in every installation): OpenClaw no longer promotes short-term
+  memories into `MEMORY.md` or `USER.md`. A manual replacement is **Import memory → From past
+  sessions** in the Control UI or `openclaw memory session-backfill` (preview, apply, rollback). Doctor removes `plugins.entries.<plugin>.config.dreaming`
   (config validation reports it as a retired key until then), the Dreaming state rows and machine
   files and the managed `Memory Dreaming Promotion` automation. Memory search, the daily notes and
   the memory files themselves stay. The add-on's migration from 2026.7.x pins Dreaming off; from
   2026.12.20 it no longer writes that pin (runtime capability `dreaming_retired`). If you had turned
   Dreaming on, keep `MEMORY.md` and `USER.md` up to date yourself or with an automation of your own.
+- **No more memory quarantine** (openclaw/openclaw#225963): files written after an agent read
+  online content are no longer marked `untrusted` or left out of new sessions, and notes kept out
+  before are loaded again in private chats the reader may use. This includes a `MEMORY.md` or
+  `USER.md` that the log line `excluding USER.md from automatic memory context` named. Review these
+  files before the update
+  ([Memory provenance](#log-excluding-usermd-from-automatic-memory-context-memory-provenance-is-untrusted)).
 - **Telegram media sending rewritten** (openclaw/openclaw#230835): albums, rejected media and long
   captions are handled by new code. The add-on's text-first patch is rewritten on it (below).
 
@@ -3033,6 +3042,7 @@ other path is refused in that turn (`Memory flush writes are restricted to …`,
 `untrusted`; a daily note it writes in a session tainted by web content is recorded as
 `untrusted` and stays out of dreaming's promotion into those files
 ([Memory provenance](#log-excluding-usermd-from-automatic-memory-context-memory-provenance-is-untrusted)).
+From 2026.12.21 OpenClaw keeps no such record and has no Dreaming promotion any more.
 The flush and the summary run on the session's model and count as model usage. The add-on
 leaves both to you: `openclaw config set agents.defaults.compaction.idle false` turns the idle
 summary off, `agents.defaults.compaction.memoryFlush.enabled false` the flush (also before
@@ -5916,6 +5926,15 @@ minutes (over 10 minutes per pass were seen) and a pass can run into its time bu
 can.
 
 ### Log: `excluding USER.md from automatic memory context: memory provenance is untrusted`
+
+**From OpenClaw 2026.12.21 (`0.5.99-full10`) this exclusion is gone**
+(openclaw/openclaw#225963): OpenClaw no longer keeps the trust record, no longer leaves a file
+out of the automatic context and has no `core/doctor/memory-provenance` check. A `MEMORY.md` or
+`USER.md` that an earlier version excluded is loaded into every new session again after the
+update, with whatever text it holds; access rules, the sandbox and tool permissions still apply.
+Review both files (and `users/<profile>/USER.md`) before you update, and keep the `AGENTS.md` rule
+under **Prevention** below: it is now the only thing that keeps text from web results out of
+these files. The rest of this section applies to `0.5.99-full9` and earlier.
 
 **Symptom**: OpenClaw's log shows this line (or the same for `MEMORY.md`), once per file after
 each gateway start, and the assistant no longer seems to know what these files say. From
