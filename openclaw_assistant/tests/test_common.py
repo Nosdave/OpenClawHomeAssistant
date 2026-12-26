@@ -310,6 +310,8 @@ class RuntimeCapsTests(TmpCase):
     AT_1209 = dict(AT_1201, cron_refusal=False, cron_doctor_migration=False, cron_bound_live_fallbacks=False,
                    cron_load_warn_stored_only=False, cron_doctor_binds_codex=False, cron_system_event_accounts=False,
                    cron_unbound_chat_account=True)
+    # 2026.12.20 (skipped; the add-on bundles 2026.12.21): Dreaming is retired
+    AT_1220 = dict(AT_1209, dreaming_retired=True)
 
     def setUp(self):
         super().setUp()
@@ -334,8 +336,8 @@ class RuntimeCapsTests(TmpCase):
                  ("2026.12.4", self.AT_1201), ("2026.12.5", self.AT_1201),
                  ("2026.12.7", self.AT_1201), ("2026.12.8", self.AT_1201), ("2026.12.9-beta.1", self.AT_1209),
                  ("2026.12.9", self.AT_1209), ("2026.12.10", self.AT_1209), ("2026.12.11", self.AT_1209), ("2026.12.14", self.AT_1209),
-                 ("2026.12.16", self.AT_1209), ("2026.12.17", self.AT_1209), ("2026.12.18", self.AT_1209), ("2026.12.19", self.AT_1209),
-                 ("2027.1.1", self.AT_1209)]
+                 ("2026.12.16", self.AT_1209), ("2026.12.17", self.AT_1209), ("2026.12.18", self.AT_1209), ("2026.12.19", self.AT_1209), ("2026.12.20", self.AT_1220), ("2026.12.21", self.AT_1220),
+                 ("2027.1.1", self.AT_1220)]
         for version, want in table:
             with self.subTest(version=version):
                 self.assertEqual(C.runtime_caps(version), want)
@@ -359,8 +361,8 @@ class RuntimeCapsTests(TmpCase):
                 self.assertLess(since[name], until)
                 self.assertTrue(C.runtime_caps("2026.12.8")[name])
                 self.assertFalse(C.runtime_caps("2026.12.9")[name])
-        # the caps the 2026.12.10, 2026.12.14 and 2026.12.16 to 2026.12.19 dists still have stay on
-        for v in ("2026.12.10", "2026.12.14", "2026.12.16", "2026.12.17", "2026.12.18", "2026.12.19"):
+        # the caps the 2026.12.10, 2026.12.14, 2026.12.16 to 2026.12.19 and 2026.12.21 dists still have stay on
+        for v in ("2026.12.10", "2026.12.14", "2026.12.16", "2026.12.17", "2026.12.18", "2026.12.19", "2026.12.21"):
             caps = C.runtime_caps(v)
             for name in ("cron_partition_binding", "cron_backup_premigration", "cron_owner_profiles", "release_launcher"):
                 self.assertTrue(caps[name], (v, name))

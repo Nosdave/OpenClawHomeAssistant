@@ -777,7 +777,7 @@ RUNTIME_CAPS = (
     # cronInferenceMigrationPayload). The start warning also names an unbound job on the Codex runtime whose first
     # credential is a stored profile (58d61ea04e2 #205873, server-cron-inference.ts)
     ("cron_system_event_accounts", (2026, 11, 13, 0)),
-    # The 2026.12 release line (2026.12.1 onwards; the add-on bundles 2026.12.19, and every source file named below
+    # The 2026.12 release line (2026.12.1 onwards; the add-on bundles 2026.12.21, and every source file named below
     # exists in the 2026.12.1 tag too). `openclaw gateway run` no longer upgrades the state by copy and swap
     # (d85075e913d #205165: state-upgrade-tree.ts and the doctor-on-a-copy run are gone). Every admitted start runs
     # upgradeStateDirectory (state-upgrade.ts, state-upgrade-startup.ts) on the live files instead: schema steps for
@@ -843,13 +843,20 @@ RUNTIME_CAPS = (
     # keep the requester's permissions and sandbox role (#215308, #216080, #216180). The caps of the old system end
     # there (RUNTIME_CAPS_UNTIL); the gate's precheck names the new behaviour instead (Gate.cron_binding_forecast)
     ("cron_unbound_chat_account", (2026, 12, 9, 0)),
+    # Dreaming is retired (memory-core and memory-lancedb): plugins.entries.<plugin>.config.dreaming is a legacy key
+    # ("Dreaming was retired. Run \"openclaw doctor --fix\" to remove the obsolete <plugin> settings.",
+    # legacy-config-migrations.ts), doctor removes it, the retired Dreaming state rows and machine files
+    # ("memory-core-retired-dreaming-state") and the managed dreaming cron row. 2026.12.19 has none of it; 2026.12.20
+    # was skipped, so the floor is set at it without a rehearsal there. The pins skip the dreaming pin from here
+    # (oc_migrate.apply_pins)
+    ("dreaming_retired", (2026, 12, 20, 0)),
 )
 CAP_NAMES = tuple(n for n, _v in RUNTIME_CAPS)
 # The first OpenClaw version that no longer has a capability (exclusive upper bound; a capability without an entry
 # stays on). From 2026.12.9 the cron inference-account system is gone (see cron_unbound_chat_account): no refusal
 # (cron_refusal), no doctor binding migration (cron_doctor_migration, cron_doctor_binds_codex,
 # cron_system_event_accounts), no run-inference routing (cron_bound_live_fallbacks) and no start-time warning
-# (cron_load_warn_stored_only). Still there in 2026.12.10, 2026.12.14 and 2026.12.16 to 2026.12.19: the default cron partition
+# (cron_load_warn_stored_only). Still there in 2026.12.10, 2026.12.14 and 2026.12.16 to 2026.12.21: the default cron partition
 # identity (cron_partition_binding), doctor's pre-migration cron backup (cron_backup_premigration) and the cron owner
 # profiles (cron_owner_profiles).
 RUNTIME_CAPS_UNTIL = {name: (2026, 12, 9, 0) for name in (
