@@ -921,7 +921,7 @@ _OC_VERSION = r"\d{4}\.\d{1,2}\.\d{1,3}(?:-[0-9A-Za-z][0-9A-Za-z.]{0,40})?"
 # that start's rollback uses the copies, and outside a release trial (which the add-on never runs) nothing removes them:
 # full plaintext copies of the state and agent databases. They count as startup generations here (deleted after a
 # healthy start, cleanup D2), with the -wal/-shm a later reader leaves beside them. 2026.12.9 removed the capture again
-# (2026.12.10 to 2026.12.22 write no .convergence copies); the pattern stays for leftovers of a 2026.12.6 to 2026.12.8 start.
+# (2026.12.10 to 2026.12.24 write no .convergence copies); the pattern stays for leftovers of a 2026.12.6 to 2026.12.8 start.
 _OC_BUILD = _OC_VERSION + r"(?:-release-[0-9a-f]{7,40}-\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}(?:\.\d{1,3})?Z)?"
 STARTUP_GENERATION_RE = re.compile(r"[^/]{1,240}\.pre-(" + _OC_BUILD + r")(?:\.convergence)?(?:-wal|-shm|-journal)?")
 STARTUP_UPGRADE_LOG_RE = re.compile(r"state-upgrade-" + _OC_VERSION + r"\.log")  # in <state>/logs/
@@ -4635,7 +4635,8 @@ class Gate:
             self.warn("doctor installed new plugin package(s): " + ", ".join(others) + " (left in place)")
         leftovers = plugin_install_leftovers(p["STATE"])  # D8: not plugins; whether doctor or an earlier run left them
         if leftovers:
-            self.warn("plugin install leftovers: " + install_leftovers_text(leftovers))
+            self.warn("plugin install leftovers: "
+                      + install_leftovers_text(leftovers, self.caps()["abandoned_installs_cleaned"]))
         self.say(f"6/8 doctor pass 2 rc={ev['rc']} in {C.fmt_duration(ev['duration'])}: Doctor complete.; {result}")
         self.complete_phase("doctor2")
         F = []
@@ -5580,7 +5581,8 @@ def single_chat_sender(cfg):
     return next(iter(found)) if len(found) == 1 else None
 
 
-# The doctor note and the commands.ownerAllowFrom authority as checked here: verified in 2026.11.13 to 2026.12.22.
+# The doctor note and the commands.ownerAllowFrom authority as checked here: verified in 2026.11.13 to 2026.12.24
+# (2026.12.24 only formats the note's example commands with formatRecoveryCommand).
 # From 2026.12.11 (#214849): approving a CLI channel pairing no longer makes the sender the first command owner; only
 # `openclaw pairing approve <channel> <code> --owner` does, and only while no owner is configured. The WARN's
 # `openclaw config set commands.ownerAllowFrom` works on every version.
@@ -8471,8 +8473,10 @@ def run_doctor_copies(gp, j, present=None):
 
 PLUGIN_INSTALL_BASES = ("npm/projects", "extensions", "git")
 # OpenClaw's own work directories in a plugin install base (install-package-dir.ts, 2026.10.4 = 2026.11.1): mkdtemp
-# stage and rollback directories that only an interrupted install leaves behind (OpenClaw never removes them later),
-# and the backups of an update that could not be finished ("backup retained at ..."). Never plugins.
+# stage and rollback directories that only an interrupted install leaves behind (up to 2026.12.23 OpenClaw never
+# removes them later; from 2026.12.24 a ready gateway deletes those older than 24 hours in extensions and
+# npm/projects, not those directly in git: runtime_caps abandoned_installs_cleaned), and the backups of an update that
+# could not be finished ("backup retained at ..."). Never plugins.
 PLUGIN_INSTALL_LEFTOVER_RE = re.compile(r"\.openclaw-install-(?:stage|rollback)-[A-Za-z0-9]{6}|\.openclaw-install-backups")
 
 
@@ -8522,16 +8526,27 @@ def plugin_install_leftovers(state_dir):
     return out
 
 
-def install_leftovers_text(items):
-    """The WARN/status text of plugin_install_leftovers items (D8)."""
+def install_leftovers_text(items, gateway_cleans=False):
+    """The WARN/status text of plugin_install_leftovers items (D8). gateway_cleans (runtime_caps
+    abandoned_installs_cleaned, 2026.12.24+): a ready gateway deletes the stage and rollback directories in extensions
+    and npm/projects once they are more than 24 hours old; those directly in git it leaves."""
     work = [p for p, kind in items if kind != "backups"]
     backs = [p for p, kind in items if kind == "backups"]
     parts = []
     if work:
+        auto = [p for p in work if gateway_cleans and not p.startswith("git/")]
+        if not auto:
+            tail = "OpenClaw does not use or remove them, delete them by hand while OpenClaw is not installing plugins"
+        elif len(auto) == len(work):
+            tail = ("OpenClaw does not use them; the running gateway deletes them once they are more than 24 hours "
+                    "old (or delete them by hand while OpenClaw is not installing plugins)")
+        else:
+            tail = ("OpenClaw does not use them; the running gateway deletes those in extensions and npm/projects "
+                    "once they are more than 24 hours old, the others only by hand while OpenClaw is not installing "
+                    "plugins")
         parts.append(f"{len(work)} staging/rollback director(ies) of an interrupted OpenClaw plugin install or update "
                      f"({', '.join(printable(p) for p in work[:6])}{' …' if len(work) > 6 else ''}): no plugin; "
-                     "OpenClaw does not use or remove them, delete them by hand while OpenClaw is not installing "
-                     "plugins")
+                     + tail)
     if backs:
         parts.append(f"OpenClaw kept the previous version of a plugin whose update failed or was interrupted in "
                      f"{', '.join(printable(p) for p in backs)}: delete it by hand once the plugins work (oc-upgrade "
@@ -10335,7 +10350,11 @@ def _status_openclaw_leftovers(gp):
     try:
         left = plugin_install_leftovers(gp["STATE"])
         if left:
-            L.append("Plugin install leftovers: " + install_leftovers_text(left))
+            try:
+                cleans = C.runtime_caps(C.runtime_package())["abandoned_installs_cleaned"]
+            except C.RuntimePackageError:
+                cleans = False
+            L.append("Plugin install leftovers: " + install_leftovers_text(left, cleans))
         aside = sqlite_set_aside(gp["STATE"], cfg)
         if aside:
             names = sorted(aside)
@@ -10517,7 +10536,7 @@ def _status_delegation():
 
 # OpenClaw's own copies of openclaw.json beside it: the rotation of every config write (.bak, .bak.1 to .bak.4) and
 # the last config a gateway started with (.last-good). Up to 2026.12.14, `openclaw secrets apply` (the migration of
-# literal keys to SecretRefs) rotated the config with the literal keys into .bak; 2026.12.16 to 2026.12.22 write no backup during
+# literal keys to SecretRefs) rotated the config with the literal keys into .bak; 2026.12.16 to 2026.12.24 write no backup during
 # that migration and only warns about older copies (openclaw/openclaw#217380, secrets/apply.ts warnAboutConfigCopies).
 CONFIG_BACKUP_SUFFIXES = (".bak", ".bak.1", ".bak.2", ".bak.3", ".bak.4", ".last-good")
 _ENV_TEMPLATE_RE = re.compile(r"\$\{[A-Z][A-Z0-9_]*\}")
