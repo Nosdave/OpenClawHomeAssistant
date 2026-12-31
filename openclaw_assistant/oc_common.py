@@ -777,7 +777,7 @@ RUNTIME_CAPS = (
     # cronInferenceMigrationPayload). The start warning also names an unbound job on the Codex runtime whose first
     # credential is a stored profile (58d61ea04e2 #205873, server-cron-inference.ts)
     ("cron_system_event_accounts", (2026, 11, 13, 0)),
-    # The 2026.12 release line (2026.12.1 onwards; the add-on bundles 2026.12.22, and every source file named below
+    # The 2026.12 release line (2026.12.1 onwards; the add-on bundles 2026.12.24, and every source file named below
     # exists in the 2026.12.1 tag too). `openclaw gateway run` no longer upgrades the state by copy and swap
     # (d85075e913d #205165: state-upgrade-tree.ts and the doctor-on-a-copy run are gone). Every admitted start runs
     # upgradeStateDirectory (state-upgrade.ts, state-upgrade-startup.ts) on the live files instead: schema steps for
@@ -850,13 +850,22 @@ RUNTIME_CAPS = (
     # was skipped, so the floor is set at it without a rehearsal there. The pins skip the dreaming pin from here
     # (oc_migrate.apply_pins)
     ("dreaming_retired", (2026, 12, 20, 0)),
+    # A ready gateway deletes the staging and rollback directories of interrupted plugin installs
+    # (.openclaw-install-stage-*, .openclaw-install-rollback-*) that are more than 24 hours old (lstat mtime) in
+    # <state>/extensions, <state>/npm/projects, <config dir>/hooks and each <state>/git/<checkout>
+    # (plugins/abandoned-installs.ts listAbandonedPluginInstalls, ABANDONED_INSTALL_MIN_AGE_MS; called from
+    # gateway/server-retained-plugin-cleanup.ts, a cleanup the gateway schedules after it is ready and repeats hourly;
+    # it logs "cleaned <n> unfinished plugin install(s)"). Directly in <state>/git and in .openclaw-install-backups
+    # nothing is deleted. Not in 2026.12.22 or 2026.12.23 (2026.12.23 was skipped); the gate's install-leftover text
+    # (oc_gate.install_leftovers_text) says so from here
+    ("abandoned_installs_cleaned", (2026, 12, 24, 0)),
 )
 CAP_NAMES = tuple(n for n, _v in RUNTIME_CAPS)
 # The first OpenClaw version that no longer has a capability (exclusive upper bound; a capability without an entry
 # stays on). From 2026.12.9 the cron inference-account system is gone (see cron_unbound_chat_account): no refusal
 # (cron_refusal), no doctor binding migration (cron_doctor_migration, cron_doctor_binds_codex,
 # cron_system_event_accounts), no run-inference routing (cron_bound_live_fallbacks) and no start-time warning
-# (cron_load_warn_stored_only). Still there in 2026.12.10, 2026.12.14 and 2026.12.16 to 2026.12.22: the default cron partition
+# (cron_load_warn_stored_only). Still there in 2026.12.10, 2026.12.14, 2026.12.16 to 2026.12.22 and 2026.12.24: the default cron partition
 # identity (cron_partition_binding), doctor's pre-migration cron backup (cron_backup_premigration) and the cron owner
 # profiles (cron_owner_profiles).
 RUNTIME_CAPS_UNTIL = {name: (2026, 12, 9, 0) for name in (

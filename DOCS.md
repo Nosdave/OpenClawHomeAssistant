@@ -133,7 +133,7 @@ The Gateway Web UI (Control UI) is OpenClaw's main web interface. It opens in a 
 
 The reason is asset paths, not WebSockets — Ingress proxies WebSockets fine, which is how the embedded terminal works. Home Assistant serves add-on pages under a per-add-on prefix (`/api/hassio_ingress/<token>/`), while the Control UI emits its assets from the origin root unless `gateway.controlUi.basePath` matches that prefix exactly. Serving it under Ingress would therefore require pinning the gateway to that prefix, which would break direct LAN access at the same time.
 
-> **Depends on the bundled OpenClaw version.** This fork now ships **OpenClaw `2026.12.22`** (from `0.5.99-full11`; `0.5.99-full10` shipped `2026.12.21`; `0.5.99-full9` shipped `2026.12.19`; `0.5.99-full8` shipped `2026.12.18`; `0.5.99-full7` shipped `2026.12.17`; `0.5.99-full6` shipped `2026.12.16`; `0.5.99-full5` shipped `2026.12.14`; `0.5.99-full4` shipped `2026.12.10`; `0.5.99-full3` shipped `2026.12.5`; `0.5.99-full2` shipped `2026.12.4`; `0.5.99-full1` shipped `2026.12.3`; `0.5.94-full8` shipped `2026.11.13`; `0.5.94-full7` shipped `2026.11.11`; `0.5.94-full6` shipped `2026.11.4`; `0.5.94-full5` bundled `2026.11.3` but was not installed anywhere and must be skipped; `0.5.94-full1` to `0.5.94-full4` shipped `2026.10.4`, `0.5.93-full2` shipped `2026.7.35`):
+> **Depends on the bundled OpenClaw version.** This fork now ships **OpenClaw `2026.12.24`** (from `0.5.99-full12`; `0.5.99-full11` shipped `2026.12.22`; `0.5.99-full10` shipped `2026.12.21`; `0.5.99-full9` shipped `2026.12.19`; `0.5.99-full8` shipped `2026.12.18`; `0.5.99-full7` shipped `2026.12.17`; `0.5.99-full6` shipped `2026.12.16`; `0.5.99-full5` shipped `2026.12.14`; `0.5.99-full4` shipped `2026.12.10`; `0.5.99-full3` shipped `2026.12.5`; `0.5.99-full2` shipped `2026.12.4`; `0.5.99-full1` shipped `2026.12.3`; `0.5.94-full8` shipped `2026.11.13`; `0.5.94-full7` shipped `2026.11.11`; `0.5.94-full6` shipped `2026.11.4`; `0.5.94-full5` bundled `2026.11.3` but was not installed anywhere and must be skipped; `0.5.94-full1` to `0.5.94-full4` shipped `2026.10.4`, `0.5.93-full2` shipped `2026.7.35`):
 >
 > - **On `2026.7.x` (up to `0.5.93-full2`):** plain HTTP from the LAN is a non-secure browser context, WebCrypto is blocked, and OpenClaw rejects Control UI connections without device identity. **Use HTTPS** (`lan_https`, a reverse proxy or Tailscale Serve) or `http://127.0.0.1` on the host. The only built-in exception is `controlui_disable_device_auth: true` (default), which sets the break-glass `gateway.controlUi.dangerouslyDisableDeviceAuth` — token auth is still enforced, but over plain HTTP the token travels in clear text.
 > - **From OpenClaw `2026.8.2` on (current):** the Control UI no longer requires a secure context — device identity is signed with pure-JS Ed25519 on any origin. `dangerouslyDisableDeviceAuth` is retired (inert), so **every browser must be paired once**; see [Device pairing](#device-pairing-first-connection) below. HTTPS remains strongly recommended because a plaintext page exposes the gateway token.
@@ -1087,7 +1087,16 @@ and files from before July 2026 that 2026.9 still converted. The add-on therefor
 runs a **migration gate** once, before the first 2026.10 gateway start. Its log
 lines start with `[gate]` and are numbered `1/8` … `8/8`.
 
-**OpenClaw 2026.12.22 (this add-on version, `0.5.99-full11`).** The image now bundles OpenClaw 2026.12.22
+**OpenClaw 2026.12.24 (this add-on version, `0.5.99-full12`).** The image now bundles OpenClaw 2026.12.24
+instead of 2026.12.22 (`0.5.99-full11`; 2026.12.23 was skipped), with the same database schemas (state
+42, agent 48): nothing changes one-way in the databases. A rollback is still only the encrypted Home
+Assistant backup made right before the update. The gate runs its short form once (mode `bump`). The four
+patches stay; the start script fixes the proxy shim behind `http_proxy`, and the gate's warning about
+plugin install leftovers names OpenClaw's new cleanup of them. Update from `0.5.99-full11` with the
+runbook in [OpenClaw 2026.12.24](#openclaw-20261224-0599-full12); from `0.5.99-full10` or `0.5.99-full9`
+the same runbook applies with that version (and its OpenClaw) in steps 1, 3 and 5.
+
+`0.5.99-full11` bundled OpenClaw 2026.12.22
 instead of 2026.12.21 (`0.5.99-full10`), with the same database schemas (state 42, agent 48): nothing
 changes one-way in the databases. A rollback is still only the encrypted Home Assistant backup made right
 before the update. The gate runs its short form once (mode `bump`). The start script, the gate and the
@@ -2209,6 +2218,139 @@ What OpenClaw leaves beside the plugins, the add-on reports and never deletes:
   capture itself once no plugin install refers to it (at gateway start and in `doctor
   --fix`). The add-on does not delete it and does not leave it out of backups: OpenClaw
   does not rebuild a capture its install records still refer to, so a restore needs it.
+
+#### OpenClaw 2026.12.24 (`0.5.99-full12`)
+
+`0.5.99-full12` bundles OpenClaw 2026.12.24 (published 2026-12-30) instead of 2026.12.22
+(`0.5.99-full11`, released 2026-12-28); 2026.12.23 was skipped, its changes come with 2026.12.24. The
+database schemas stay (state 42, agent 48), and so do the Node requirement and security floor (Node
+24.24.0 or 26.15.1) and the Codex app-server 0.180.0. Among the exact dependencies only `@openclaw/ai`
+changes; `@openclaw/acpx` now pins acpx 0.27.2, and the image's global acpx CLI follows it (0.26.0
+before). The changelogs have no section for breaking changes and no configuration key is renamed; their
+upcoming deprecations concern plugin interfaces the add-on does not use. The start script, the gate and
+the wrapper are those of `0.5.99-full11` with two changes described below. The version number stays
+`0.5.99`; `-full12` counts this fork's twelfth release on it.
+
+**What the update does.** From `0.5.99-full11` the gate runs its short form once (mode `bump`:
+precheck with the backup check, cleanup, doctor twice, postconditions); no database changes. The
+precheck refuses to start without an encrypted Home Assistant backup that holds `0.5.99-full11` and
+is younger than `gate_backup_max_age_hours` (24 hours by default), and without enough free space
+(about the size of the state again). Then the add-on brings the official plugins to 2026.12.24 and
+the gateway starts. **Rollback:** as before, the first start writes `openclaw.json`, and afterwards
+both the image of `0.5.99-full11` (state guard) and OpenClaw 2026.12.22 itself refuse a config last
+written by 2026.12.24. Roll back only by restoring the backup
+([Safe rollback](#safe-rollback-after-an-openclaw-database-upgrade)). From `0.5.99-full10` the runbook
+below applies with `0.5.99-full10` and 2026.12.21 in steps 1, 3 and 5, and the changes described in
+[OpenClaw 2026.12.22](#openclaw-20261222-0599-full11) come with it; from `0.5.99-full9` likewise, with
+the changes of [OpenClaw 2026.12.21](#openclaw-20261221-0599-full10) too. From older versions first
+follow the section of `0.5.99-full9`, with `0.5.99-full12` in place of `0.5.99-full9`.
+
+Where this documentation describes the behaviour of 2026.12.22 or earlier (read in source or seen in a
+rehearsal), it was not checked again with 2026.12.24 unless the list below says so. The modules the
+gate and the wrapper rely on were compared with 2026.12.22: the state upgrade and its recovery naming,
+the automatic config repair, the command-owner check, the settled-exit watchdog and the maintenance
+commands, the launcher's Node checks, the update store and the cron model fallback rules the migration
+follows behave as before for the add-on.
+
+**Changes to watch in 2026.12.23 and 2026.12.24.**
+
+- **Plugin install leftovers are cleaned up by OpenClaw** (2026.12.24): a ready gateway deletes
+  `.openclaw-install-stage-*` and `.openclaw-install-rollback-*` directories older than 24 hours in its
+  plugin, npm-project, hook and git-checkout folders, about half a minute after it is ready and then
+  hourly (`[gateway] cleaned N unfinished plugin install(s)`). The gate's warning about such
+  directories says so from this version (runtime capability `abandoned_installs_cleaned`); directories
+  directly under `git/` are still for you to delete.
+- **Rollback of a failed upgrade keeps chats and restores `HEARTBEAT.md`** (#230670): this applies to
+  OpenClaw's own release trials, which the add-on does not run (its image is fixed and `openclaw
+  update` is blocked); a rollback of the add-on is still the encrypted Home Assistant backup.
+- **Tool Search per agent** (2026.12.24): `agents.entries.<id>.tools.toolSearch` can turn Tool Search on
+  for one agent although the add-on keeps `tools.toolSearch` off; the add-on does not set or check it.
+- **Plugin and skill installs show an install card** to review before they start (#231503); Telegram
+  can be linked to a new bot with a one-time link and told whether it may see ordinary group messages
+  (#231839).
+- **Fixes you may notice:** a message sent while a reply finishes no longer loses its turn (#231138);
+  messages written offline wait for a busy chat (#231118); summaries of long chats can use your
+  fallback models on a rate limit (#233035); after an update OpenClaw tells you if an enabled plugin
+  failed to load (#232163); Control UI tabs left open during an update load the new version (#233782);
+  memory search finds Chinese, Japanese and Korean terms inside longer strings and keeps short words
+  such as EU or UK; doctor keeps people listed by name or number when it repairs direct-message
+  settings (#233317).
+- **Unchanged:** the four problems the add-on patches (below), and the behaviour changes of 2026.12.21
+  and 2026.12.22.
+
+**Add-on changes.** The proxy shim behind the `http_proxy` option did nothing since the start script
+began exporting its npm prefix: the shim looked for undici under `/usr/local/lib/node_modules`, where it
+is not installed, and left Node's default dispatcher in place. The start script now asks npm for the
+image's own global root (`/usr/lib/node_modules`). OpenClaw 2026.12 follows `HTTPS_PROXY` for most of its
+own requests anyway, which hid the fault; without `http_proxy` nothing changes. The gate's leftover
+warning names the new cleanup (above).
+
+**Patch set.** `oc-patches/2026.12.24/` keeps the four patches of the set for 2026.12.22; none is
+fixed upstream. `memory-search.ts` was reorganised (the embedding selection has its own function) but
+still hard-codes the 30-day half-life once, so `memory-search-half-life` is derived again with the same
+edit (`memory-search-DB9WoqF7.mjs`). The modules of `send-message.ts` and `send-prepared.ts`
+(`send-CbbqQB8s.mjs`), `fetch-transport.ts` (`fetch-transport-BDejHy5v.mjs`) and
+`bot-message-context.session.ts` (`bot-message-C2EwngnO.mjs`) are unchanged apart from chunk names; the
+Telegram setup probe copy moved to `dist/extensions/telegram/.setup/probe-DBiXqXnz.mjs` with an
+unchanged `fetch-transport.ts` part and stays listed under `unpatched_copies`. The module with
+openclaw/openclaw#190863 is byte-identical to 2026.12.22. `oc-patches/2026.12.22/` stays for rollback and
+emergency builds.
+
+**Rehearsal.**
+
+Sandbox run with synthetic data in a rebuilt rehearsal environment (the earlier one was not available):
+a state created by `0.5.99-full10` (OpenClaw 2026.12.21) and updated to `0.5.99-full11` by its own gate,
+with two agents, twelve automations, memory files, chat sessions, a Telegram account with a fake token and
+an MCP server, and the gateway token as an env SecretRef. Network access only to the npm registry. The
+gate ended with `[gate] done: MIGRATED 2026.12.24` after 3m28s (mode `bump` with the encrypted-backup
+check; state 42 and both agents 48 before and after; doctor passes of 1m51s and 50s, both exit 0, no
+pre-migration copy by doctor, no config change in the second pass; free space needed 6.6 GiB). The
+precheck printed the same info and `WARN` lines as for 2026.12.22. Right after the gate the add-on brought
+`@openclaw/acpx`, `@openclaw/codex` and the Brave plugin to 2026.12.24; the second start needed no gate.
+The gateway was ready after 15, 16 and 16 seconds. A stale plugin install directory with an install-style
+name, planted two days old, was named by the gate's warning and removed by the gateway about 30 seconds after it was ready. Gateway
+token as an env SecretRef and as `${VAR}`: the rendered page carried the resolved token and the gateway
+accepted it (401 for a wrong or missing token); no new file held the token. A fresh `0.5.99-full11`
+installation (marker `adopted`) updated the same way (3m43s). The npm install matched the published
+package file by file, and no package of the resolved tree is newer than the cutoff. On a copy of the
+migrated state the image of `0.5.99-full11` stopped in its state guard (`openclaw.json was last written by
+OpenClaw 2026.12.24, but this image ships 2026.12.22`) and OpenClaw 2026.12.22 started directly refused
+its gateway (`… this OpenClaw binary (2026.12.22) is older than the config last written by OpenClaw
+2026.12.24.`). Harnesses on the patched dist 49/49; the unpatched dist fails 12 of the 37 Telegram hotfix
+cases and 4 of the 7 reply cases.
+
+**Runbook from `0.5.99-full11` (OpenClaw 2026.12.22) to `0.5.99-full12` (OpenClaw 2026.12.24).**
+The gate runs its short form (mode `bump`); no database changes. Steps 2–4 and 8 follow steps 2–4
+and 6 of the runbook from `0.5.93-full2`
+([Upgrade checks and migration gate](#upgrade-checks-and-migration-gate-oc-upgrade)).
+
+1. On `0.5.99-full11`: `oc-upgrade check` → exit code `0` or `4`, and
+   `migrated: 2026.12.22 (…)`. Exit code `2` or `3`: do not update, ask first.
+2. Turn auto-update off and pause automatic backups for the window. Check the free space: the
+   gate needs about the size of the state again (`du -sh /config/.openclaw`, `df -h /config`).
+3. Stop the add-on and create the encrypted Home Assistant backup, holding `0.5.99-full11`
+   and younger than `gate_backup_max_age_hours`; a partial backup with only this add-on is
+   enough. Keep it: after the first start the image of `0.5.99-full11` holds in its state guard,
+   so restoring this backup is the only rollback
+   ([Safe rollback](#safe-rollback-after-an-openclaw-database-upgrade)).
+4. Check that the add-on store offers `0.5.99-full12` (reload the store), then update with
+   the add-on still stopped, start it and leave the log open.
+5. The precheck line names `node 24.24.0` (or newer) and `HA backup ok ('<name>', … old,
+   encrypted, add-on 0.5.99-full11)`. The precheck can repeat lines you know from earlier
+   updates; none stops the update. A HOLD `low-disk-config` names the space needed: free it,
+   run `oc-upgrade retry` and restart the add-on. The postconditions line names `schema 42/48`
+   and `no gateway-start upgrade pending`.
+6. Success ends with `[gate] done: MIGRATED 2026.12.24 …`; then the add-on brings the
+   official plugins to 2026.12.24 (`INFO: Official plugins match OpenClaw 2026.12.24: …`,
+   `INFO: Brave web-search plugin ensured (@2026.12.24).`) and the gateway starts. If the gate
+   holds: a hard code needs its fix; an acceptable code only after you have read its reason
+   (`oc-upgrade status`). A HOLD in `precheck` has changed nothing.
+7. Afterwards: `oc-upgrade status`, and that the gateway is up (add-on log, add-on page, the
+   health sensors if you use them). Open the Control UI with the add-on page's button: it opens
+   without **Unauthorized**, and the log has no `NOTICE: gateway.auth.token could not be
+   resolved` line. Then check a chat with each agent, `openclaw automations list`, Telegram with
+   a text and a long voice reply (text first, then the voice message), memory search and MCP.
+8. Keep the encrypted Home Assistant backup until you are sure.
 
 #### OpenClaw 2026.12.22 (`0.5.99-full11`)
 
@@ -5309,19 +5451,30 @@ newline at end of file` marker, and `oc_dist_patch.py` keeps or drops the final 
 the diff says. It refuses a marker that does not fit the file ("… does not match the file's
 final newline") and an empty stock file.
 
-**Patch sets in the repository (maintainers).** The image ships OpenClaw 2026.12.22
-(`OPENCLAW_VERSION=2026.12.22`, `NPM_BEFORE=2026-12-27T13:54:00Z`, just after
-`openclaw@2026.12.22` was published at 2026-12-27T13:53:05.579Z; its newest exact
-dependency `@openclaw/ai@2026.12.22` at 13:34:06Z, the lockstep plugins
-`@openclaw/acpx`, `@openclaw/brave-plugin` and `@openclaw/codex` 2026.12.22 at 13:13:22Z,
-13:13:35Z and 13:17:33Z on 2026-12-27; against 2026.12.21 only the exact dependency
-`@openclaw/ai` changes; the Node requirement, its security floor, acpx 0.26.0 and the Codex
-app-server 0.180.0 stay). 2026.12.1, 2026.12.2, 2026.12.6 to 2026.12.9, 2026.12.12, 2026.12.13, 2026.12.15 and
-2026.12.20 were skipped (2026.12.8, which `0.5.99-full4` was first prepared with, and 2026.12.11,
-which `0.5.99-full5` was first prepared with, have no set any more). The repository keeps fifteen
+**Patch sets in the repository (maintainers).** The image ships OpenClaw 2026.12.24
+(`OPENCLAW_VERSION=2026.12.24`, `NPM_BEFORE=2026-12-30T03:44:00Z`, just after
+`openclaw@2026.12.24` was published at 2026-12-30T03:43:56.468Z; its newest exact
+dependency `@openclaw/ai@2026.12.24` at 03:30:37Z, the lockstep plugins
+`@openclaw/acpx`, `@openclaw/brave-plugin` and `@openclaw/codex` 2026.12.24 at 03:06:53Z,
+03:06:54Z and 03:09:43Z on 2026-12-30; against 2026.12.22 only the exact dependency
+`@openclaw/ai` changes, `@openclaw/acpx` pins acpx 0.27.2 and the global acpx CLI follows it; the Node
+requirement, its security floor and the Codex app-server 0.180.0 stay). 2026.12.1, 2026.12.2, 2026.12.6 to 2026.12.9, 2026.12.12, 2026.12.13, 2026.12.15 and
+2026.12.20 and 2026.12.23 were skipped (2026.12.8, which `0.5.99-full4` was first prepared with, and 2026.12.11,
+which `0.5.99-full5` was first prepared with, have no set any more). The repository keeps sixteen
 patch sets:
 
-- `oc-patches/2026.12.22/`, the bundled version: the four patches of the 2026.12.21 set, none fixed
+- `oc-patches/2026.12.24/`, the bundled version: the four patches of the 2026.12.22 set, none fixed
+  upstream. `memory-search.ts` was reorganised and `memory-search-half-life` is derived again with the
+  same edit (`dist/memory-search-DB9WoqF7.mjs`); `send-message.ts`, `send-prepared.ts`
+  (`dist/send-CbbqQB8s.mjs`), `fetch-transport.ts` (`dist/fetch-transport-BDejHy5v.mjs`; the setup probe
+  copy is now `dist/extensions/telegram/.setup/probe-DBiXqXnz.mjs`, listed under `unpatched_copies`) and
+  `bot-message-context.session.ts` (`dist/bot-message-C2EwngnO.mjs`) are unchanged apart from chunk
+  names. The module with openclaw/openclaw#190863 is byte-identical to 2026.12.22.
+  `tests/oc_patches/telegram_hotfix_2026.12.24.test.mjs`, `gateway_capability_path_2026.12.24.test.mjs`
+  and the 2026.12.24 entry of `telegram_reply_self_audio.test.mjs` cover it.
+- `oc-patches/2026.12.22/`, the OpenClaw of `0.5.99-full11`, the version users update from; kept for
+  emergency builds (`--build-arg OPENCLAW_VERSION=2026.12.22 --build-arg
+  NPM_BEFORE=2026-12-27T13:54:00Z`) and for the image a rollback returns to with the restored backup: the four patches of the 2026.12.21 set, none fixed
   upstream. `memory-search.ts`, `fetch-transport.ts` (and its setup probe copy, still listed under
   `unpatched_copies`) and `bot-message-context.session.ts` are unchanged apart from chunk names
   (`dist/memory-search-DwkJjQh3.mjs`, `dist/fetch-transport-Um9p5BoY.mjs`,
@@ -5332,9 +5485,9 @@ patch sets:
   2026.12.21. `tests/oc_patches/telegram_hotfix_2026.12.22.test.mjs` (37 cases, three new for the
   document fallback) and `tests/oc_patches/gateway_capability_path_2026.12.22.test.mjs` cover it, and
   `telegram_reply_self_audio.test.mjs` maps 2026.12.22 too.
-- `oc-patches/2026.12.21/`, the OpenClaw of `0.5.99-full10`, the version users update from; kept for
+- `oc-patches/2026.12.21/`, the OpenClaw of `0.5.99-full10`; kept for
   emergency builds (`--build-arg OPENCLAW_VERSION=2026.12.21 --build-arg
-  NPM_BEFORE=2026-12-25T13:00:00Z`) and for the image a rollback returns to with the restored backup: the four patches of the 2026.12.19 set, each checked
+  NPM_BEFORE=2026-12-25T13:00:00Z`): the four patches of the 2026.12.19 set, each checked
   for whether OpenClaw now does it itself (none does). `memory-search.ts` still hard-codes 30 days
   (`dist/memory-search-FIUQTOk_.mjs`) and `fetch-transport.ts` still lists only `sendmessage` and
   `sendrichmessage` (`dist/fetch-transport-DrZ9BIK-.mjs`; the setup probe copy is byte-identical to

@@ -803,7 +803,9 @@ echo "INFO: OpenClaw runtime version: ${OPENCLAW_RUNTIME_VERSION:-unknown}"
 # Set up before anything runs OpenClaw, so the migration gate's doctor (npm and
 # OAuth traffic) goes through the configured proxy as well.
 # ------------------------------------------------------------------------------
-OPENCLAW_GLOBAL_NODE_MODULES="$(HOME=/root npm root -g 2>/dev/null || true)"
+# npm_config_prefix (exported above as /usr/local, or the persistent prefix) would make `npm root -g` name
+# that prefix, where undici is not installed; ask npm for the image's own global root instead.
+OPENCLAW_GLOBAL_NODE_MODULES="$(env -u npm_config_prefix HOME=/root npm root -g 2>/dev/null || true)"
 if [ -f /usr/local/lib/openclaw-proxy-shim.cjs ]; then
   if [ -n "${NODE_OPTIONS:-}" ]; then
     export NODE_OPTIONS="--require /usr/local/lib/openclaw-proxy-shim.cjs ${NODE_OPTIONS}"
