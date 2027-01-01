@@ -312,7 +312,7 @@ class RuntimeCapsTests(TmpCase):
                    cron_unbound_chat_account=True)
     # 2026.12.20 (skipped; the add-on bundled 2026.12.21 and 2026.12.22 after it): Dreaming is retired
     AT_1220 = dict(AT_1209, dreaming_retired=True)
-    # 2026.12.24 (2026.12.23 skipped; the add-on bundles 2026.12.25 after it): a ready gateway deletes day-old plugin install
+    # 2026.12.24 (2026.12.23 skipped; the add-on bundled 2026.12.25 and 2026.12.27 after it): a ready gateway deletes day-old plugin install
     # stage/rollback directories
     AT_1224 = dict(AT_1220, abandoned_installs_cleaned=True)
 
@@ -340,7 +340,7 @@ class RuntimeCapsTests(TmpCase):
                  ("2026.12.7", self.AT_1201), ("2026.12.8", self.AT_1201), ("2026.12.9-beta.1", self.AT_1209),
                  ("2026.12.9", self.AT_1209), ("2026.12.10", self.AT_1209), ("2026.12.11", self.AT_1209), ("2026.12.14", self.AT_1209),
                  ("2026.12.16", self.AT_1209), ("2026.12.17", self.AT_1209), ("2026.12.18", self.AT_1209), ("2026.12.19", self.AT_1209), ("2026.12.20", self.AT_1220), ("2026.12.21", self.AT_1220), ("2026.12.22", self.AT_1220),
-                 ("2026.12.23", self.AT_1220), ("2026.12.24", self.AT_1224), ("2026.12.25", self.AT_1224),
+                 ("2026.12.23", self.AT_1220), ("2026.12.24", self.AT_1224), ("2026.12.25", self.AT_1224), ("2026.12.26", self.AT_1224), ("2026.12.27", self.AT_1224),
                  ("2027.1.1", self.AT_1224)]
         for version, want in table:
             with self.subTest(version=version):
@@ -365,9 +365,9 @@ class RuntimeCapsTests(TmpCase):
                 self.assertLess(since[name], until)
                 self.assertTrue(C.runtime_caps("2026.12.8")[name])
                 self.assertFalse(C.runtime_caps("2026.12.9")[name])
-        # the caps the 2026.12.10, 2026.12.14, 2026.12.16 to 2026.12.19, 2026.12.21, 2026.12.22, 2026.12.24 and 2026.12.25 dists still have
+        # the caps the 2026.12.10, 2026.12.14, 2026.12.16 to 2026.12.19, 2026.12.21, 2026.12.22, 2026.12.24, 2026.12.25 and 2026.12.27 dists still have
         for v in ("2026.12.10", "2026.12.14", "2026.12.16", "2026.12.17", "2026.12.18", "2026.12.19", "2026.12.21", "2026.12.22",
-                  "2026.12.24", "2026.12.25"):
+                  "2026.12.24", "2026.12.25", "2026.12.27"):
             caps = C.runtime_caps(v)
             for name in ("cron_partition_binding", "cron_backup_premigration", "cron_owner_profiles", "release_launcher"):
                 self.assertTrue(caps[name], (v, name))
