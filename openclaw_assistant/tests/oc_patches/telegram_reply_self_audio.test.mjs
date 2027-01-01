@@ -7,7 +7,7 @@
 // reply chains (no bot token, no network, no gateway). No runtime dependencies; Node 22 or 24.
 // In a container of the image (the version is read from the package):
 //   node --test tests/oc_patches/telegram_reply_self_audio.test.mjs
-// or against an unpacked package (2026.10.4, 2026.11.4, 2026.11.11, 2026.11.13, 2026.12.3, 2026.12.4, 2026.12.5, 2026.12.10, 2026.12.14, 2026.12.16, 2026.12.17, 2026.12.18, 2026.12.19, 2026.12.21, 2026.12.22, 2026.12.24 or 2026.12.25) patched by oc_dist_patch.py:
+// or against an unpacked package (2026.10.4, 2026.11.4, 2026.11.11, 2026.11.13, 2026.12.3, 2026.12.4, 2026.12.5, 2026.12.10, 2026.12.14, 2026.12.16, 2026.12.17, 2026.12.18, 2026.12.19, 2026.12.21, 2026.12.22, 2026.12.24, 2026.12.25 or 2026.12.27) patched by oc_dist_patch.py:
 //   OC_DIST=<copy>/dist node --test tests/oc_patches/telegram_reply_self_audio.test.mjs
 // Negative control: OC_DIST=<stock package>/dist makes the bot-audio cases fail (stock merges the bot's audio).
 import fs from 'node:fs';
@@ -36,6 +36,7 @@ const CHUNKS = {
   '2026.12.22': 'bot-message-CqYbDQEx.mjs',
   '2026.12.24': 'bot-message-C2EwngnO.mjs',
   '2026.12.25': 'bot-message-BZ4PqJBc.mjs',
+  '2026.12.27': 'bot-message-BKz4olhF.mjs',
 };
 // Where the sliced code is and what its names are. From 2026.11.10 the dist is minified: the locals of
 // buildTelegramInboundContextPayload are single letters, and the media-kind set lives in another chunk (the
@@ -171,6 +172,14 @@ const LAYOUT = {
   // 2026.12.25: unchanged from 2026.12.24 apart from chunk names (same minified names).
   '2026.12.25': {
     helpers: [['send-outbound-CyE4yRQ-.mjs', 'const TELEGRAM_MEDIA_KINDS=', 'function parseStickerMetadata('],
+      [null, 'function resolveReplyChainMediaType(', 'async function buildTelegramInboundContextPayload(']],
+    statements: ['const ke=Y[0];', 'const Fe='],
+    names: { primaryCtx: 'n', visibleReplyChain: 'Y', visibleReplyTarget: 'J', replyMedia: 'a', allMedia: 'i',
+      audioTranscribedMediaIndex: 'V', replyMediaFacts: 'Me', replyBody: 'Pe' },
+  },
+  // 2026.12.27: the sliced code is unchanged from 2026.12.25 (same minified names).
+  '2026.12.27': {
+    helpers: [['send-outbound-DyF62qgR.mjs', 'const TELEGRAM_MEDIA_KINDS=', 'function parseStickerMetadata('],
       [null, 'function resolveReplyChainMediaType(', 'async function buildTelegramInboundContextPayload(']],
     statements: ['const ke=Y[0];', 'const Fe='],
     names: { primaryCtx: 'n', visibleReplyChain: 'Y', visibleReplyTarget: 'J', replyMedia: 'a', allMedia: 'i',
