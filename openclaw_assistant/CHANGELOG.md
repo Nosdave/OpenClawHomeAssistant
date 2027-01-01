@@ -5,6 +5,31 @@ All notable changes to the OpenClaw Assistant Home Assistant Add-on will be docu
 > **Private fork** (`Nosdave/OpenClawHomeAssistant`): `-ghcrN` / `-fullN` suffixes are fork build iterations on top of the upstream `techartdev` base version. The image is pre-built on GitHub Actions (native `aarch64`) and pulled from GHCR. `-fullN` marks the un-stripped "full" build line (see `0.5.80-full1`).
 
 
+## [0.5.99-full13] - 2027-01-01
+
+**The image now bundles OpenClaw `2026.12.25`** instead of `2026.12.24` (`0.5.99-full12`, released 2026-12-31). The database schemas stay (state 42, agent 48), as do the Node requirement, the launcher's release floors, acpx `0.27.2` and the Codex app-server 0.180.0; the changelog has no breaking-changes section and no configuration key is renamed. The start script, the gate, the wrapper and the options are those of `0.5.99-full12`. The version number stays `0.5.99`; `-full13` counts this fork's thirteenth release on it.
+
+- **Update from `0.5.99-full12`** with DOCS "Runbook from 0.5.99-full12 (OpenClaw 2026.12.24) to 0.5.99-full13": stop the add-on, create an encrypted Home Assistant backup with it (younger than `gate_backup_max_age_hours`), check the free space (the gate needs about the size of the state again), update, start. The gate runs its short form once (mode `bump`); no database changes. Success ends with `[gate] done: MIGRATED 2026.12.25 …`; then the add-on brings the official plugins to `2026.12.25`. **Rollback only through that backup:** after the first start `openclaw.json` was last written by `2026.12.25`, and both the state guard of `0.5.99-full12` and OpenClaw `2026.12.24` itself refuse it (seen in the rehearsal).
+- **From `0.5.99-full11` you can skip `0.5.99-full12`:** the same runbook with `0.5.99-full11` and `2026.12.22` in steps 1, 3 and 5 (rehearsed). **From `0.5.99-full10` or `0.5.99-full9`:** likewise with that version (and its OpenClaw). **From older versions:** follow the `0.5.99-full9` entry with `0.5.99-full13` in place of `0.5.99-full9`. Never install `0.5.94-full5`.
+- **Behaviour changes to watch:** only the owner and administrators can change an automation (#232117, #235573), and scheduled runs keep to their owner's current tool and app limits (#234966). A gateway with an invalid configuration after an update exits with code 78 (#235391); the add-on holds on it as before and the log names the key. Recurring jobs no longer repeat a webhook after a restart (#235441), completed answers survive a gateway restart (#235422), and Telegram keeps progress and partial replies in one preview (#235957).
+- **Security-relevant fixes in OpenClaw `2026.12.22` to `2026.12.25`** (no new advisory) are now described in SECURITY.md.
+- **Rehearsal:** two sandbox runs with synthetic data, side by side, network limited to the npm registry.
+  - `0.5.99-full12` → `0.5.99-full13`: `MIGRATED 2026.12.25` in 4m08s (doctor passes 2m15s and 59s). `0.5.99-full11` → `0.5.99-full13`: 4m06s (2m15s and 57s). Both in mode `bump` with the backup check, schemas 42/48, all passes exit 0, no pre-migration copy, no config change in pass 2, 6.6 GiB free space needed.
+  - Plugins at `2026.12.25` after the gate, second start without the gate, gateway ready after 15 seconds, all automations kept.
+  - Gateway token as an env SecretRef: resolved and accepted (401 for a wrong or missing token), no new file holding it.
+  - An invalid value planted in `openclaw.json`: the gateway exits with 78 and the add-on holds.
+  - Rollback check on a copy: the `0.5.99-full12` image stops in its state guard, and OpenClaw `2026.12.24` refuses its gateway.
+  - The install matched the published package; no package of the image's tree is newer than the cutoff. Harnesses on the patched dist 49/49; the unpatched dist fails 12 of the 37 hotfix cases and 4 of the 7 reply cases.
+
+### Changed
+- **OpenClaw `2026.12.25`** instead of `2026.12.24` (image build defaults `OPENCLAW_VERSION=2026.12.25`, `NPM_BEFORE=2026-12-31T12:32:00Z`, just after `openclaw@2026.12.25` was published at 2026-12-31T12:31:54Z; its newest exact dependency `@openclaw/ai@2026.12.25` 12:14:19Z; `@openclaw/brave-plugin`, `@openclaw/acpx` and `@openclaw/codex` `2026.12.25` (11:56:50Z, 11:56:52Z, 11:58:12Z) follow as before). Among the exact dependencies only `@openclaw/ai` changes.
+- **Patches for OpenClaw `2026.12.25`** (`oc-patches/2026.12.25/`): the four patches of `2026.12.24`, none fixed upstream; all patched modules are unchanged apart from chunk names (`memory-search-BEpvPQ4s.mjs`, `send-BrnIQWDj.mjs`, `fetch-transport-Bq4q4KRK.mjs`, `bot-message-BZ4PqJBc.mjs`). Harnesses `telegram_hotfix_2026.12.25.test.mjs` and `gateway_capability_path_2026.12.25.test.mjs`; `telegram_reply_self_audio.test.mjs` maps `2026.12.25`; `tests/test_gate_1225.py` checks the caps, the schemas, the recovery naming and the hold on exit code 78.
+- **Docs:** the general sections of DOCS and SECURITY still named `2026.12.21` and `0.5.99-full10` as the bundled versions; they now name `2026.12.25` and `0.5.99-full13`.
+- **Rollback and emergency builds:** the `2026.12.24` pin (`--build-arg OPENCLAW_VERSION=2026.12.24 --build-arg NPM_BEFORE=2026-12-30T03:44:00Z`) is listed in the Dockerfile as the build of `0.5.99-full12`, and `oc-patches/2026.12.24/` stays for it, with the sets for `2026.10.4`, `2026.11.4`, `2026.11.11`, `2026.11.13`, `2026.12.3`, `2026.12.4`, `2026.12.5`, `2026.12.10`, `2026.12.14`, `2026.12.16` to `2026.12.19`, `2026.12.21` and `2026.12.22`.
+
+### Known limits
+- The known limits of `0.5.99-full12` still apply.
+
 ## [0.5.99-full12] - 2026-12-30
 
 **The image now bundles OpenClaw `2026.12.24`** instead of `2026.12.22` (`0.5.99-full11`, released 2026-12-28); `2026.12.23` was skipped. The database schemas stay (state 42, agent 48), as do the Node requirement, the launcher's release floors and the Codex app-server 0.180.0; the changelogs have no breaking-changes section and no configuration key is renamed. The gate and the wrapper are those of `0.5.99-full11` apart from the leftover warning below; the start script fixes the proxy shim. The version number stays `0.5.99`; `-full12` counts this fork's twelfth release on it.
